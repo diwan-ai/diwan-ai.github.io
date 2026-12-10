@@ -7,6 +7,7 @@ import { syncLogos, companyLogoEntry } from './src/lib/logos.js';
 import { getCatalog } from './src/lib/catalog.js';
 import { getFeed } from './src/lib/updates.js';
 import { syncCovers } from './src/lib/covers.js';
+import { syncRealCovers } from './src/lib/realcovers.js';
 
 // Fetch the publisher logos before the pages are built (see src/lib/logos.js). Never fails the build.
 const logos = {
@@ -24,6 +25,8 @@ const logos = {
       }
       // Cover images for updates (needs the logos). Cached in .cache/covers; never fails the build.
       await syncCovers(logger);
+      // Real covers: each item's own share image (after syncCovers, which clears public/covers/). Never fails the build.
+      await syncRealCovers(logger);
     },
   },
 };

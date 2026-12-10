@@ -49,12 +49,14 @@ jobs:
       # Keep the publisher logos between runs, so we do not download them every day.
       # The build fetches again any logo older than 30 days (see src/lib/logos.js).
       # The cover images are kept too (src/lib/covers.js): only new or changed items are drawn again.
+      # The real covers too (src/lib/realcovers.js): each item's own share image, fetched again after 30 days.
       - name: Logo and cover cache
         uses: actions/cache@v4
         with:
           path: |
             site/.cache/logos
             site/.cache/covers
+            site/.cache/realcovers
           key: logos-${{ github.run_id }}
           restore-keys: logos-
       - name: Build (data from the checked-out repos)

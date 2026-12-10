@@ -9,6 +9,7 @@
 //  7. every JSON-LD block parses
 //  8. no orphan pages: every page has at least one link from another page
 // 13. every update, event and community card has a cover <img> with alt text
+// 15. every real cover (an item's own share image, /covers/real/) has a credit link to the page it came from
 // 14. no dir="auto" on <p>, <h1>-<h3> or <a> (it picks the direction from the first letter and scrambles mixed text)
 //  9. canonical, hreflang (ar, en, x-default), og:image (absolute) and og:locale on every indexed page
 import { readdir, readFile, stat } from 'node:fs/promises';
@@ -162,6 +163,16 @@ for (const f of pages) {
     const img = m[1].match(/<img\b[^>]*class="card-cover"[^>]*>/)?.[0];
     if (!img) fail(url, `card without a cover image: ${text(m[1]).trim().slice(0, 60)}`);
     else if (!attr(img, 'alt')) fail(url, `cover image without alt text: ${img.slice(0, 80)}`);
+    if (img && /src="\/covers\/real\//.test(img) && !/<a\b[^>]*class="[^"]*cover-credit[^"]*"[^>]*href="https?:\/\/[^"]+"|<a\b[^>]*href="https?:\/\/[^"]+"[^>]*class="[^"]*cover-credit/.test(m[1])) {
+      fail(url, `real cover without a credit link: ${img.slice(0, 80)}`);
+    }
+  }
+
+  // 15. a real cover on an item page sits in a <figure> with a credit link in its caption
+  for (const m of html.matchAll(/<img\b[^>]*class="cover-hero"[^>]*>/g)) {
+    if (!/src="\/covers\/real\//.test(m[0])) continue;
+    const fig = html.slice(html.lastIndexOf('<figure', m.index), html.indexOf('</figure>', m.index));
+    if (!/<figcaption[\s\S]*class="cover-credit"[^>]*href="https?:\/\//.test(fig) && !/<figcaption[\s\S]*href="https?:\/\/[^"]+"[^>]*class="cover-credit"/.test(fig)) fail(url, `real cover without a credit caption: ${m[0].slice(0, 80)}`);
   }
 
   // 14. no dir="auto" on text blocks and links

@@ -532,3 +532,10 @@ a.chip-link { min-height: 26px; }
 .card-cover { display: block; margin: -1.1rem -1.1rem 0.2rem; width: calc(100% + 2.2rem); max-width: none; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0; background: #0b3d2e; }
 /* Hero cover on event and news pages (the 1200x630 share image). */
 .cover-hero { display: block; width: 100%; max-width: 960px; height: auto; aspect-ratio: 1200 / 630; object-fit: cover; border-radius: var(--radius); box-shadow: var(--shadow); background: #0b3d2e; margin-block: 0.25rem 1.25rem; }
+.cover-fig { margin: 0.25rem 0 1.25rem; max-width: 960px; }
+.cover-fig .cover-hero { margin-block: 0 0.4rem; }
+.cover-caption { font-size: 0.8rem; color: var(--muted); }
+.cover-caption a, a.cover-credit { color: var(--muted); }
+.upd-meta a.cover-credit { display: inline-flex; align-items: center; min-height: 24px; margin-inline-start: auto; font-size: 0.75rem; text-decoration: none; }
+.upd-meta a.cover-credit:hover, .card-pub a.cover-credit:hover { text-decoration: underline; }
+.card-pub a.cover-credit { font-size: 0.75rem; color: var(--muted); }

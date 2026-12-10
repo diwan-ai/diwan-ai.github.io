@@ -18,6 +18,7 @@ import satori from 'satori';
 import { Resvg } from '@resvg/resvg-js';
 import { h, cut, getFonts, diwanLogo, companyLogoData } from './og.js';
 import { t } from './i18n.js';
+import { realCoverOf } from './realcovers.js';
 import { getFeed, txt, kindLabel, eventKind, eventDates, eventPlace, digestTitle, communityKind, cityName } from './updates.js';
 
 const CACHE = join(process.cwd(), '.cache/covers');
@@ -210,12 +211,18 @@ export async function syncCovers(log = console) {
 
 // ---------- Reading the result in pages ----------
 
-/** The cover of an item for <img>: { src, share } (share is null for items without a page). Falls back to the background. */
+/**
+ * The cover of an item for <img>: { src, share, credit } (share is null for items without a page).
+ * A real cover (the item's own share image, see realcovers.js) comes first; credit = { page, domain } then.
+ * Else the generated cover, else the plain background.
+ */
 export function coverOf(id, lang, fallbackBg) {
+  const real = realCoverOf(id);
+  if (real) return { src: real.src, share: real.share, credit: { page: real.page, domain: real.domain } };
   const card = join(PUBLIC, lang, `${id}.webp`);
   if (existsSync(card)) {
     const share = existsSync(join(PUBLIC, lang, `${id}.jpg`)) ? `/covers/${lang}/${id}.jpg` : null;
-    return { src: `/covers/${lang}/${id}.webp`, share };
+    return { src: `/covers/${lang}/${id}.webp`, share, credit: null };
   }
-  return fallbackBg ? { src: backgroundSrc(fallbackBg), share: null } : null;
+  return fallbackBg ? { src: backgroundSrc(fallbackBg), share: null, credit: null } : null;
 }

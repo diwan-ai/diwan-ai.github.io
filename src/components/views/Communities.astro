@@ -62,15 +62,17 @@ const updated = list.map((c) => c.checked).filter(Boolean).sort().at(-1) || '';
             const sum = txt(c, 'summary', lang);
             const where = [c.cities.map((x: string) => cityName(x, lang)).join(sep), c.countries.length > 1 ? c.countries.map((x: string) => regionLabel(x, lang)).join(sep) : ''].filter(Boolean).join(' · ');
             const future = c.activity_date > TODAY;
+            const cover = coverOf(c.id, lang, backgroundOf('community', '', c.id))!;
             return (
               <li id={`c-${c.id}`} class="comm-item">
                 <article class="card comm-card">
-                  <img class="card-cover" src={coverOf(c.id, lang, backgroundOf('community', '', c.id))!.src} alt={name.text} width={CARD.w} height={CARD.h} loading="lazy" decoding="async" lang={name.en ? 'en' : undefined} />
+                  <img class="card-cover" src={cover.src} alt={name.text} width={CARD.w} height={CARD.h} loading="lazy" decoding="async" lang={name.en ? 'en' : undefined} />
                   <div class="card-top">
                     <span class="card-icon"><Icon name="users" size={22} /></span>
                     <div class="card-title">
                       <h3 lang={name.en ? 'en' : undefined} dir={name.en ? 'ltr' : undefined}><a href={c.url} rel="noopener">{name.text}</a></h3>
                       <div class="card-pub">{[where, communityKind(c.kind, lang)].filter(Boolean).join(' · ')}</div>
+                      {cover.credit && <div class="card-pub"><a class="over cover-credit" href={cover.credit.page} rel="noopener">{L.imageCredit}: <bdi>{cover.credit.domain}</bdi></a></div>}
                     </div>
                   </div>
                   <p class="card-text" lang={sum.en ? 'en' : undefined} dir={sum.en ? 'ltr' : undefined}>{sum.text}</p>
