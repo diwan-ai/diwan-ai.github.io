@@ -31,7 +31,7 @@ async function walk(dir) {
 
 const files = await walk(DIST);
 const fileSet = new Set(files.map((f) => '/' + relative(DIST, f).split('\\').join('/')));
-const pages = files.filter((f) => f.endsWith('.html'));
+const pages = files.filter((f) => f.endsWith('.html') && !/\/google[0-9a-f]+\.html$/.test(f)); // skip search-engine verification files
 
 /** URL path of a built html file: dist/a/b/index.html -> /a/b/ */
 const urlOf = (f) => {
@@ -146,6 +146,7 @@ for (const f of pages) {
 // 8. orphan pages (the home pages are the roots)
 for (const url of pageUrls) {
   if (url === '/' || url === '/en/') continue;
+  if (/^\/google[0-9a-f]+\.html$/.test(url)) continue; // search-engine verification file, not a page
   const from = inbound.get(url);
   if (!from || from.size === 0) fail(url, 'orphan page (no link from another page)');
 }

@@ -38,7 +38,7 @@ export default defineConfig({
     sitemap({
       i18n: { defaultLocale: 'ar', locales: { ar: 'ar', en: 'en' } },
       // Do not list the 404 page or the generated share images.
-      filter: (page) => !page.includes('/404') && !page.includes('/og/'),
+      filter: (page) => !page.includes('/404') && !page.includes('/og/') && !/\/google[0-9a-f]+\.html/.test(page),
       // lastmod from the data: an entry page uses its own last_checked date, every other page the newest date.
       serialize: async (item) => {
         const { entries, scan } = await getCatalog();
