@@ -7,11 +7,14 @@ import { readFile, readdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
-const ROOT = join(process.cwd(), '..');
+// DIWAN_ROOT: the folder that holds the sibling repos (default: the parent folder).
+// DIWAN_DATA_DIR: the diwan repo itself, for example a git worktree of it (default: <root>/diwan).
+const ROOT = process.env.DIWAN_ROOT || join(process.cwd(), '..');
+const DATA_DIR = process.env.DIWAN_DATA_DIR || '';
 const FORCE_REMOTE = process.env.DIWAN_REMOTE === '1';
 // DIWAN_DIR (optional): a different local folder for the diwan repo, e.g. a git worktree with unmerged data.
 // Default: ../diwan next to this repo.
-const DIWAN_DIR = process.env.DIWAN_DIR || join(ROOT, 'diwan');
+const DIWAN_DIR = process.env.DIWAN_DIR || DATA_DIR || join(ROOT, 'diwan');
 const localPath = (local) => (local.startsWith('diwan/') ? join(DIWAN_DIR, local.slice('diwan/'.length)) : join(ROOT, local));
 const RAW = 'https://raw.githubusercontent.com/diwan-ai';
 

@@ -2,6 +2,7 @@
 // The company hub: every company as a card (logo, name, country, sector, entries, Agent-Ready score).
 // Sector filter chips are plain anchors to each sector block, so they work without JS.
 import Base from '../../layouts/Base.astro';
+import { ogPage } from '../../lib/og.js';
 import Icon from '../Icon.astro';
 import PageHead from '../PageHead.astro';
 import CoLogo from '../CoLogo.astro';
@@ -35,7 +36,7 @@ if (other.length) sectors.push({ id: 'other', name: lang === 'ar' ? 'أخرى' :
 const updated = [cat.scan?.date || '', ...cat.entries.map((e) => e.last_checked)].filter(Boolean).sort().at(-1) || '';
 const links = companies.map((c) => ({ name: c.name[lang], href: localePath(lang, `/company/${c.id}/`) }));
 ---
-<Base lang={lang} path={path} title={title} description={description} mdTwin={localePath(lang, '/company.md')} jsonld={[hubPage(lang, path, title, description, links, updated), breadcrumbs(crumbs)]}>
+<Base lang={lang} path={path} title={title} description={description} ogImage={ogPage(lang, 'hub-company')} ogImageAlt={title} mdTwin={localePath(lang, '/company.md')} jsonld={[hubPage(lang, path, title, description, links, updated), breadcrumbs(crumbs)]}>
   <div class="wrap">
     <PageHead lang={lang} crumbs={crumbs} eyebrow={L.companies} icon="building" title={title} lead={answer}>
       <p class="muted">{L.companiesHubLead} · {L.lastUpdated}: <time datetime={updated}>{updated}</time></p>

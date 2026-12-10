@@ -7,6 +7,9 @@ import { getCatalog, facetPath } from './catalog.js';
 import { ariItem } from './i18n.js';
 import { getFeed, txt, eventDates, eventKind, eventPlace, kindLabel, digestTitle, communityKind, langName, cityName, TODAY } from './updates.js';
 
+/** "1 entry", "2 entries": the right English word for a count. */
+const nEntries = (n) => `${n} ${n === 1 ? 'entry' : 'entries'}`;
+
 const abs = (p) => `${SITE}${p}`;
 
 function entryMd(e, lang) {
@@ -89,15 +92,15 @@ Entries in the directory right now: ${entries.length} (the number grows; read /i
 
 ## By audience (the 4 doors)
 
-${cat.doors.map((d) => `- [${d.en}](${abs(`/en/for/${d.id}/`)}) ([markdown](${abs(`/en/for/${d.id}.md`)})): ${d.desc_en || ''} ${d.count} entries`).join('\n')}
+${cat.doors.map((d) => `- [${d.en}](${abs(`/en/for/${d.id}/`)}) ([markdown](${abs(`/en/for/${d.id}.md`)})): ${d.desc_en || ''} ${nEntries(d.count)}`).join('\n')}
 
-${industries.length ? `## By industry\n\n${industries.map((f) => `- [${f.en}](${abs(`/en${facetPath('industry', f.id)}`)}): ${f.count} entries`).join('\n')}\n\n` : ''}${tasks.length ? `## By task\n\n${tasks.map((f) => `- [${f.en}](${abs(`/en${facetPath('task', f.id)}`)}): ${f.count} entries`).join('\n')}\n\n` : ''}${tools.length ? `## By tool (works with)\n\n${tools.map((f) => `- [${f.en}](${abs(`/en${facetPath('works-with', f.id)}`)}): ${f.count} entries`).join('\n')}\n\n` : ''}## Companies
+${industries.length ? `## By industry\n\n${industries.map((f) => `- [${f.en}](${abs(`/en${facetPath('industry', f.id)}`)}): ${nEntries(f.count)}`).join('\n')}\n\n` : ''}${tasks.length ? `## By task\n\n${tasks.map((f) => `- [${f.en}](${abs(`/en${facetPath('task', f.id)}`)}): ${nEntries(f.count)}`).join('\n')}\n\n` : ''}${tools.length ? `## By tool (works with)\n\n${tools.map((f) => `- [${f.en}](${abs(`/en${facetPath('works-with', f.id)}`)}): ${nEntries(f.count)}`).join('\n')}\n\n` : ''}## Companies
 
-${cat.companies.map((c) => `- [${c.name.en}](${abs(`/en/company/${c.id}/`)}): ${c.entries.length} entries${c.scan ? `, Agent-Ready score ${c.scan.score}/100` : ''}`).join('\n')}
+${cat.companies.map((c) => `- [${c.name.en}](${abs(`/en/company/${c.id}/`)}): ${nEntries(c.entries.length)}${c.scan ? `, Agent-Ready score ${c.scan.score}/100` : ''}`).join('\n')}
 
 ${upd}## Directory by type
 
-${types.map((ty) => `- [${ty.en}](${abs(`/en/type/${ty.id}/`)}): ${ty.count} entries`).join('\n')}
+${types.map((ty) => `- [${ty.en}](${abs(`/en/type/${ty.id}/`)}): ${nEntries(ty.count)}`).join('\n')}
 
 ## Source
 
@@ -220,7 +223,7 @@ export async function industriesMd(lang) {
   const cat = await getCatalog();
   const L = t(lang);
   const live = (k) => cat.facets[k].filter((f) => f.count > 0).sort((a, b) => Number(a.id === 'general') - Number(b.id === 'general') || b.count - a.count);
-  const line = (f) => `- [${f[lang]}](${abs(localePath(lang, facetPath(f.kind, f.id)))}): ${f.count} ${L.entriesWord}`;
+  const line = (f) => `- [${f[lang]}](${abs(localePath(lang, facetPath(f.kind, f.id)))}): ${f.count} ${f.count === 1 ? L.entryWord : L.entriesWord}`;
   return [
     `# ${L.industriesHubTitle}`,
     '',
@@ -251,7 +254,7 @@ export async function companiesMd(lang) {
     L.companiesHubLead,
     '',
     ...cat.companies.map((c) => {
-      const bits = [c.country && regionLabel(c.country, lang), `${c.entries.length} ${L.ofEntries}`];
+      const bits = [c.country && regionLabel(c.country, lang), `${c.entries.length} ${c.entries.length === 1 ? L.ofEntry : L.ofEntries}`];
       if (c.scan) bits.push(`${L.agentReady}: ${c.scan.score}/100`);
       return `- [${c.name[lang]}](${abs(localePath(lang, `/company/${c.id}/`))}): ${bits.filter(Boolean).join(' · ')}`;
     }),
