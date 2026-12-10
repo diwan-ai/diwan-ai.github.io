@@ -1,6 +1,7 @@
 # Build the site and deploy it to GitHub Pages.
 # Runs on every push to main, once a day (to pick up new directory entries), and by hand.
-# The sibling repos are not here in CI, so the build reads the data from GitHub (DIWAN_REMOTE=1).
+# The data repos are checked out next to the site (like on a laptop), so the build always reads
+# the newest data with git. (Raw GitHub file URLs are cached for minutes and gave old data.)
 name: Deploy to GitHub Pages
 
 on:
@@ -24,27 +25,44 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          path: site
+      - uses: actions/checkout@v4
+        with:
+          repository: diwan-ai/diwan
+          path: diwan
+      - uses: actions/checkout@v4
+        with:
+          repository: diwan-ai/agent-ready-index
+          path: agent-ready-index
+      - uses: actions/checkout@v4
+        with:
+          repository: diwan-ai/.github
+          path: .github
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
+          cache-dependency-path: site/package-lock.json
       - run: npm ci
+        working-directory: site
       # Keep the publisher logos between runs, so we do not download them every day.
       # The build fetches again any logo older than 30 days (see src/lib/logos.js).
       - name: Logo cache
         uses: actions/cache@v4
         with:
-          path: .cache/logos
+          path: site/.cache/logos
           key: logos-${{ github.run_id }}
           restore-keys: logos-
-      - name: Build (data from GitHub)
+      - name: Build (data from the checked-out repos)
+        working-directory: site
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: npm run build:remote
+        run: npm run build
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: dist
+          path: site/dist
 
   deploy:
     needs: build
