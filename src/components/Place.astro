@@ -1,0 +1,17 @@
+---
+// Where an event is: "City، Country" with the country linked to its country page when one exists.
+// `over` adds the class that lifts the link above a card's whole-card link.
+import { t, localePath, regionLabel } from '../lib/i18n.js';
+import { cityName, eventPlace } from '../lib/updates.js';
+import { getCountryData } from '../lib/countries.js';
+interface Props { e: any; lang: 'ar' | 'en'; over?: boolean }
+const { e, lang, over = false } = Astro.props;
+const L = t(lang);
+const href = e.attendance === 'online' ? '' : (await getCountryData()).hrefOf(e.country);
+const city = cityName(e.city, lang);
+const country = e.country ? regionLabel(e.country, lang) : '';
+const sep = lang === 'ar' ? '، ' : ', ';
+---
+{href
+  ? <>{city && city !== country && <>{city}{sep}</>}<a class={over ? 'over' : undefined} href={localePath(lang, href)}>{country}</a>{e.attendance === 'hybrid' && <> ({L.hybrid})</>}</>
+  : <>{eventPlace(e, lang)}</>}

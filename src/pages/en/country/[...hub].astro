@@ -1,0 +1,9 @@
+---
+// The countries hub. Built only when the data has country profiles (else no page).
+import CountryHub from '../../../components/views/CountryHub.astro';
+import { getCountries } from '../../../lib/data.js';
+export async function getStaticPaths() {
+  return (await getCountries()).length ? [{ params: { hub: undefined } }] : [];
+}
+---
+<CountryHub lang="en" />

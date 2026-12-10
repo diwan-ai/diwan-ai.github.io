@@ -1,0 +1,10 @@
+---
+import Country from '../../../components/views/Country.astro';
+import { getCountries } from '../../../lib/data.js';
+// One page per country profile (none when the data has no countries).
+export async function getStaticPaths() {
+  return (await getCountries()).map((c) => ({ params: { id: c.id } }));
+}
+const { id } = Astro.params;
+---
+<Country lang="en" id={id} />

@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { getCatalog, facetPath } from './catalog.js';
 import { t, regionLabel } from './i18n.js';
 import { getLogo, getLogoDataUrl } from './logos.js';
+import { getCountryData, CW, regionGroupLabel } from './countries.js';
 
 const FONT_DIR = join(process.cwd(), 'node_modules/@fontsource/ibm-plex-sans-arabic/files');
 const font = (sub, w) => readFileSync(join(FONT_DIR, `ibm-plex-sans-arabic-${sub}-${w}-normal.woff`));
@@ -141,6 +142,15 @@ export async function pageCards() {
         c.scan ? `${L.agentReady}: ${c.scan.score}/100` : '',
       ].filter(Boolean);
       cards.push({ key: `company-${c.id}`, lang, label: L.company, title: c.name[lang], sub: bits.join(' · '), logo: companyLogoData(c) });
+    }
+    // Country hub and profiles (none when the data has no countries)
+    const cdata = await getCountryData();
+    if (cdata.list.length) {
+      const W = CW[lang];
+      cards.push({ key: 'hub-country', lang, label: W.countries, title: W.hubTitle, sub: `${W.countries}: ${cdata.list.length}` });
+      for (const c of cdata.list) {
+        cards.push({ key: `country-${c.id}`, lang, label: W.country, title: lang === 'ar' ? `الذكاء الاصطناعي في ${c.name.ar}` : `AI in ${c.name.en}`, sub: [regionGroupLabel(c.region, lang), W.status[c.strategy_status], W.authCount(c.authorities.length)].join(' · ') });
+      }
     }
   }
   return cards;

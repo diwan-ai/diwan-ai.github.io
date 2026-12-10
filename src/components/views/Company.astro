@@ -14,6 +14,7 @@ import { getCompanyLogo } from '../../lib/logos.js';
 import { t, localePath, regionLabel, ariItem, ariFix, REPO } from '../../lib/i18n.js';
 import { companyLd, itemList, breadcrumbs } from '../../lib/seo.js';
 import { clip } from '../../lib/md.js';
+import { getCountryData, CW } from '../../lib/countries.js';
 
 interface Props { lang: 'ar' | 'en'; id: string }
 const { lang, id } = Astro.props;
@@ -40,7 +41,9 @@ const titleCands = lang === 'ar'
   ? [`${name}: الذكاء الاصطناعي والجاهزية للوكلاء`, `${name}: موارد الذكاء الاصطناعي`, `${name} في ديوان`, abbr && `${abbr}: الذكاء الاصطناعي والجاهزية للوكلاء`]
   : [`${name}: AI resources and agent readiness`, `${name}: AI resources`, abbr && `${abbr}: AI resources and agent readiness`, `${name}`];
 const title = titleCands.filter(Boolean).find((x) => x.length <= 60) || name;
+const countryHref = (await getCountryData()).hrefOf(c.country);
 const links = [
+  countryHref && { href: localePath(lang, countryHref), icon: 'globe', label: `${CW[lang].companyCountry}: ${country}` },
   c.website && { href: c.website, icon: 'link', label: L.website },
   scan?.developer_portal && { href: scan.developer_portal, icon: 'api', label: L.devPortal },
   c.github && { href: c.github, icon: 'github', label: 'GitHub' },

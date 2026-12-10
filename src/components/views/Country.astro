@@ -1,0 +1,275 @@
+---
+// One country profile (/country/<id>/): the summary as the answer-first lead, then only the sections that have data:
+// strategy, authorities, laws and guidelines, national models, open data, initiatives; then the Diwan data for the
+// country: companies (each with its own Agent-Ready score, never an average), directory entries, events, communities.
+// Facts only, every item links to its official source. Thin profiles stay short and say so.
+import Base from '../../layouts/Base.astro';
+import { ogPage } from '../../lib/og.js';
+import Icon from '../Icon.astro';
+import Crumbs from '../Crumbs.astro';
+import CoLogo from '../CoLogo.astro';
+import EntryCard from '../EntryCard.astro';
+import UpdateCard from '../UpdateCard.astro';
+import { getCatalog, sectorIndustry } from '../../lib/catalog.js';
+import { t, localePath, absUrl, REPO } from '../../lib/i18n.js';
+import { breadcrumbs, SITE_ID } from '../../lib/seo.js';
+import { txt, langName, cityName } from '../../lib/updates.js';
+import { getCountryData, CW, regionGroupLabel } from '../../lib/countries.js';
+
+interface Props { lang: 'ar' | 'en'; id: string }
+const { lang, id } = Astro.props;
+const L = t(lang);
+const W = CW[lang];
+const cat = await getCatalog();
+const data = await getCountryData();
+const c = data.byId.get(id)!;
+const o = lang === 'ar' ? 'en' : 'ar';
+const name = c.name[lang];
+const path = `/country/${c.id}/`;
+const url = absUrl(localePath(lang, path));
+const crumbs = [
+  { name: L.home, href: localePath(lang, '/') },
+  { name: W.countries, href: localePath(lang, '/country/') },
+  { name, href: localePath(lang, path) },
+];
+const checked = c.sources_checked;
+const titleCands = lang === 'ar'
+  ? [`الذكاء الاصطناعي في ${name}: الاستراتيجية والجهات والأنظمة`, `الذكاء الاصطناعي في ${name}: الاستراتيجية والأنظمة`, `الذكاء الاصطناعي في ${name}`]
+  : [`AI in ${name}: strategy, authorities and laws`, `AI in ${name}: national strategy and laws`, `AI in ${name}`];
+const title = titleCands.find((x) => x.length <= 60) || titleCands.at(-1)!;
+const lead = c.summary[lang];
+const sep = lang === 'ar' ? '، ' : ', ';
+const fixUrl = `${REPO}/issues/new?title=${encodeURIComponent(`Report: country ${c.id} (${c.name.en})`)}&labels=report`;
+const docs = [...c.strategy, ...c.laws];
+const yearOf = (y: number | null) => (y ? String(y) : W.yearUnknown);
+const ld: any[] = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'WebPage',
+    '@id': `${url}#page`,
+    url,
+    name: title,
+    description: lead,
+    inLanguage: lang,
+    isPartOf: { '@id': SITE_ID },
+    about: { '@id': `${url}#country` },
+    ...(checked ? { dateModified: checked } : {}),
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'Country',
+    '@id': `${url}#country`,
+    name,
+    alternateName: c.name[o],
+    identifier: c.code,
+    url,
+  },
+  breadcrumbs(crumbs),
+];
+if (docs.length) {
+  ld.push({
+    '@context': 'https://schema.org',
+    '@type': 'ItemList',
+    name: `${name}: ${W.docs}`,
+    numberOfItems: docs.length,
+    itemListElement: docs.map((d: any, i: number) => ({ '@type': 'ListItem', position: i + 1, name: d.title[lang], url: d.url })),
+  });
+}
+if (c.companies.length) {
+  ld.push({
+    '@context': 'https://schema.org',
+    '@type': 'ItemList',
+    name: `${name}: ${W.companies}`,
+    numberOfItems: c.companies.length,
+    itemListElement: c.companies.map((x: any, i: number) => ({ '@type': 'ListItem', position: i + 1, name: x.name[lang], url: absUrl(localePath(lang, `/company/${x.id}/`)) })),
+  });
+}
+const entryHref = (eid: string) => (cat.entries.some((e) => e.id === eid) ? localePath(lang, `/entry/${eid}/`) : '');
+const companyHref = (cid: string) => (cat.companies.some((x) => x.id === cid) ? localePath(lang, `/company/${cid}/`) : '');
+---
+<Base lang={lang} path={path} title={title} description={lead} ogImage={ogPage(lang, `country-${c.id}`)} ogImageAlt={title} mdTwin={localePath(lang, `/country/${c.id}.md`)} jsonld={ld}>
+  <div class="wrap">
+    <header class="page-head">
+      <Crumbs items={crumbs} label={L.breadcrumbs} />
+      <div class="co-head">
+        <span class="ct-code ct-code-lg" aria-hidden="true">{c.code}</span>
+        <div>
+          <p class="eyebrow"><Icon name="globe" size={16} /> {W.country} · <a href={`${localePath(lang, '/country/')}#r-${c.region}`}>{regionGroupLabel(c.region, lang)}</a></p>
+          <h1>{name}</h1>
+          <p class="muted co-alt" lang={o}>{c.name[o]}</p>
+        </div>
+      </div>
+      <p class="answer">{lead}</p>
+      <ul class="chips ct-head-chips">
+        <li><span class={`chip ${c.strategy_status === 'published' ? 'chip-official' : 'chip-community'}`}>{W.status[c.strategy_status]}</span></li>
+        <li><span class="chip">{W.authCount(c.authorities.length)}</span></li>
+        <li><span class="chip">{W.coCount(c.companies.length)}</span></li>
+      </ul>
+      <p class="muted">{W.lastChecked}: <time datetime={checked}>{checked}</time> · <a href={fixUrl} rel="noopener">{W.suggestFix}</a></p>
+    </header>
+
+    <section class="section ct-sec" aria-labelledby="s-strategy">
+      <h2 id="s-strategy">{W.strategy}</h2>
+      {c.strategy.length === 0 && <p class="notice"><Icon name="calendar" size={22} /> <span>{W.noStrategy(checked)}</span></p>}
+      {c.strategy.length > 0 && c.strategy_status === 'announced' && <p class="notice"><Icon name="calendar" size={22} /> <span>{W.noStrategyText(checked)}</span></p>}
+      {c.strategy.length > 0 && (
+        <ul class="ct-docs">
+          {c.strategy.map((d: any) => (
+            <li>
+              <a href={d.url} rel="noopener" class="ct-doc-title">{d.title[lang]} <Icon name="external" size={14} /></a>
+              <div class="ct-meta">
+                <span>{yearOf(d.year)}</span>
+                <span>{W.publisher}: {d.publisher[lang]}</span>
+                {d.lang.length > 0 && <span>{W.langs}: {d.lang.map((x: string) => langName(x, lang)).join(sep)}</span>}
+                {d.entry && entryHref(d.entry) && <a href={entryHref(d.entry)}>{W.inDiwan}</a>}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+
+    {c.authorities.length > 0 && (
+      <section class="section ct-sec" aria-labelledby="s-auth">
+        <h2 id="s-auth">{W.authorities} <span class="count">{c.authorities.length}</span></h2>
+        <ul class="ct-docs">
+          {c.authorities.map((a: any) => (
+            <li>
+              <a href={a.url} rel="noopener" class="ct-doc-title">{a.name[lang]} <Icon name="external" size={14} /></a>
+              <div class="ct-meta">
+                <span class="chip chip-type">{W.role[a.role] || W.role.other}</span>
+                {a.company && companyHref(a.company) && <a href={companyHref(a.company)}>{W.inDiwan}</a>}
+              </div>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )}
+
+    {c.laws.length > 0 && (
+      <section class="section ct-sec" aria-labelledby="s-laws">
+        <h2 id="s-laws">{W.laws} <span class="count">{c.laws.length}</span></h2>
+        <ul class="ct-docs">
+          {c.laws.map((d: any) => (
+            <li>
+              <a href={d.url} rel="noopener" class="ct-doc-title">{d.title[lang]} <Icon name="external" size={14} /></a>
+              <div class="ct-meta">
+                <span class="chip chip-type">{W.kind[d.kind] || W.kind.other}</span>
+                <span>{yearOf(d.year)}</span>
+                {d.entry && entryHref(d.entry) && <a href={entryHref(d.entry)}>{W.inDiwan}</a>}
+              </div>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )}
+
+    {c.national_models.length > 0 && (
+      <section class="section ct-sec" aria-labelledby="s-models">
+        <h2 id="s-models">{W.models} <span class="count">{c.national_models.length}</span></h2>
+        <ul class="ct-docs">
+          {c.national_models.map((m: any) => (
+            <li>
+              <a href={m.url} rel="noopener" class="ct-doc-title">{m.name[lang]} <Icon name="external" size={14} /></a>
+              {m.entry && entryHref(m.entry) && <div class="ct-meta"><a href={entryHref(m.entry)}>{W.inDiwan}: <bdi>{cat.entries.find((e) => e.id === m.entry)?.name}</bdi></a></div>}
+            </li>
+          ))}
+        </ul>
+      </section>
+    )}
+
+    {c.open_data && (
+      <section class="section ct-sec" aria-labelledby="s-open">
+        <h2 id="s-open">{W.openData}</h2>
+        <ul class="ct-docs">
+          <li><a href={c.open_data.url} rel="noopener" class="ct-doc-title">{c.open_data.name[lang]} <Icon name="external" size={14} /></a></li>
+        </ul>
+      </section>
+    )}
+
+    {c.initiatives.length > 0 && (
+      <section class="section ct-sec" aria-labelledby="s-init">
+        <h2 id="s-init">{W.initiatives} <span class="count">{c.initiatives.length}</span></h2>
+        <ul class="ct-docs">
+          {c.initiatives.map((x: any) => <li><a href={x.url} rel="noopener" class="ct-doc-title">{x.title[lang]} <Icon name="external" size={14} /></a></li>)}
+        </ul>
+      </section>
+    )}
+
+    {c.thin && <p class="notice ct-thin"><Icon name="list" size={22} /> <span>{W.thin(checked)} <a href={fixUrl} rel="noopener">{W.suggestFix}</a></span></p>}
+
+    {c.companies.length > 0 && (
+      <section class="section" aria-labelledby="s-co">
+        <h2 id="s-co">{W.companies} <span class="count">{c.companies.length}</span></h2>
+        <ul class="co-cards">
+          {c.companies.map((x: any) => {
+            const ind = sectorIndustry(cat, x.sector);
+            return (
+              <li>
+                <article class="card co-card">
+                  <div class="card-top">
+                    <CoLogo c={x} lang={lang} size={44} />
+                    <div class="card-title">
+                      <h3><a href={localePath(lang, `/company/${x.id}/`)}><bdi>{x.name[lang]}</bdi></a></h3>
+                      <div class="card-pub">{[ind?.[lang], x.entries.length ? `${x.entries.length} ${x.entries.length === 1 ? L.ofEntry : L.ofEntries}` : ''].filter(Boolean).join(' · ')}</div>
+                    </div>
+                    {x.scan && <span class={`score-pill g-${x.scan.grade}`} title={`${L.agentReady}: ${x.scan.score} / 100`}>{x.scan.score}</span>}
+                  </div>
+                </article>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+    )}
+
+    {c.entries.length > 0 && (
+      <section class="section" aria-labelledby="s-entries">
+        <h2 id="s-entries">{W.entries} <span class="count">{c.entries.length}</span></h2>
+        <ul class="cards">{c.entries.map((e: any) => <EntryCard e={e} lang={lang} />)}</ul>
+      </section>
+    )}
+
+    {c.events.length > 0 && (
+      <section class="section" aria-labelledby="s-events">
+        <h2 id="s-events">{W.events} <span class="count">{c.events.length}</span></h2>
+        <ul class="cards">{c.events.map((e: any) => <UpdateCard row={{ kind: 'event', date: e.starts, item: e }} lang={lang} />)}</ul>
+      </section>
+    )}
+
+    {c.communities.length > 0 && (
+      <section class="section" aria-labelledby="s-comm">
+        <div class="section-head">
+          <h2 id="s-comm">{W.communities} <span class="count">{c.communities.length}</span></h2>
+          <a class="link-arrow" href={localePath(lang, '/communities/')}>{W.seeCommunities} <Icon name="arrow" size={18} /></a>
+        </div>
+        <ul class="tiles">
+          {c.communities.map((x: any) => {
+            const nm = txt(x, 'name', lang);
+            return <li><a class="tile" href={`${localePath(lang, '/communities/')}#c-${x.id}`}><span lang={nm.en ? 'en' : undefined}>{nm.text}</span><span class="count">{x.cities.map((y: string) => cityName(y, lang)).join(sep)}</span></a></li>;
+          })}
+        </ul>
+      </section>
+    )}
+
+    <p class="muted ct-foot">{W.lastChecked}: <time datetime={checked}>{checked}</time> · <a href={fixUrl} rel="noopener">{W.suggestFix}</a> · <a href={localePath(lang, '/country/')}>{W.allCountries}</a></p>
+  </div>
+</Base>
+
+<style>
+  .ct-code { width: 72px; height: 72px; flex: none; display: grid; place-items: center; border-radius: 16px; background: var(--emerald-100); color: var(--emerald-800); font-weight: 700; font-size: 1.5rem; letter-spacing: 0.04em; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .ct-head-chips { margin-block: 0.75rem; }
+  .ct-sec { padding-block: 1rem; }
+  .ct-sec h2 { margin-block-end: 0.75rem; }
+  .ct-docs { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; background: var(--white); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
+  .ct-docs > li { padding: 0.8rem 1.1rem; border-block-end: 1px solid var(--line); }
+  .ct-docs > li:last-child { border-block-end: 0; }
+  .ct-doc-title { font-weight: 700; color: var(--emerald-900); text-decoration: none; overflow-wrap: anywhere; }
+  .ct-doc-title:hover { text-decoration: underline; }
+  .ct-doc-title :global(.icon) { color: var(--muted); vertical-align: -2px; }
+  .ct-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.9rem; margin-block-start: 0.35rem; font-size: 0.88rem; color: var(--muted); }
+  .ct-meta a { font-weight: 700; }
+  .ct-thin { margin-block: 1rem; }
+  .ct-foot { margin-block: 2rem 1rem; }
+  time { white-space: nowrap; }
+</style>
