@@ -165,6 +165,7 @@ function normaliseScan(raw, file) {
       return {
         name: r.name || r.organisation || r.organization || r.org,
         sector: r.sector || '',
+        kind: r.kind || 'company',
         country: r.country || '',
         website: r.website || r.url || '',
         score,

@@ -67,7 +67,7 @@ const note = scan ? (lang === 'ar' ? scan.note_ar || scan.note : scan.note) : ''
       <div class="co-head">
         <CoLogo c={c} lang={lang} size={72} class="co-logo" eager />
         <div>
-          <p class="eyebrow"><Icon name="building" size={16} /> {L.company}{sector && <> · {sectorLink ? <a href={sectorLink}>{sector}</a> : <span>{sector}</span>}</>}</p>
+          <p class="eyebrow"><Icon name="building" size={16} /> {scan?.kind === 'government' ? L.govPlatform : L.company}{sector && <> · {sectorLink ? <a href={sectorLink}>{sector}</a> : <span>{sector}</span>}</>}</p>
           <h1><bdi>{name}</bdi></h1>
           {otherName !== name && <p class="muted co-alt"><bdi>{otherName}</bdi></p>}
         </div>

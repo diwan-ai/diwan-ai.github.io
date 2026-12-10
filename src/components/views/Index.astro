@@ -70,7 +70,7 @@ const ld: any[] = [breadcrumbs(crumbs), {
                   const c = companyOf(r);
                   return (
                   <tr>
-                    <td data-label={L.org}><span class="org-cell"><CoLogo c={c || { name: { ar: r.name, en: r.name } }} lang={lang} size={32} />{c ? <a href={localePath(lang, `/company/${c.id}/`)}><bdi>{c.name[lang]}</bdi></a> : <bdi>{r.name}</bdi>}</span></td>
+                    <td data-label={L.org}><span class="org-cell"><CoLogo c={c || { name: { ar: r.name, en: r.name } }} lang={lang} size={32} />{c ? <a href={localePath(lang, `/company/${c.id}/`)}><bdi>{c.name[lang]}</bdi></a> : <bdi>{r.name}</bdi>}{r.kind === 'government' && <span class="chip">{L.govPlatform}</span>}</span></td>
                     <td data-label={L.sector}>{sectorLabel(cat, c?.sector || r.sector, lang)}</td>
                     <td data-label={L.country}>{regionLabel(r.country, lang)}</td>
                     <td data-label={L.score}><span class={`score-pill g-${r.grade}`}>{r.score}</span>{r.evidence && <> <a href={r.evidence}>{L.proofShort}</a></>}</td>
