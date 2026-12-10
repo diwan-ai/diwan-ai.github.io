@@ -1,0 +1,78 @@
+---
+// The countries hub (/country/): one tile per Arab League country, grouped by region.
+// Facts only, no ranking: tiles are in name order inside each region (Arabic order on Arabic pages).
+import Base from '../../layouts/Base.astro';
+import { ogPage } from '../../lib/og.js';
+import PageHead from '../PageHead.astro';
+import { t, localePath } from '../../lib/i18n.js';
+import { hubPage, breadcrumbs } from '../../lib/seo.js';
+import { getCountryData, CW, regionGroupLabel, byName, newestChecked } from '../../lib/countries.js';
+
+interface Props { lang: 'ar' | 'en' }
+const { lang } = Astro.props;
+const L = t(lang);
+const W = CW[lang];
+const data = await getCountryData();
+const path = '/country/';
+const title = W.hubTitle;
+const crumbs = [{ name: L.home, href: localePath(lang, '/') }, { name: W.countries, href: localePath(lang, path) }];
+const n = (s: string) => data.list.filter((c) => c.strategy_status === s).length;
+const [pub, ann, none] = [n('published'), n('announced'), n('none')];
+const answer = lang === 'ar'
+  ? `يضم ديوان ملفات ${data.list.length} دولة عربية: ${pub} منها نشرت استراتيجية وطنية للذكاء الاصطناعي، و${ann} أعلنت استراتيجية دون نص كامل منشور، و${none} لم نجد لها استراتيجية منشورة. ولكل حقيقة رابط إلى مصدر رسمي.`
+  : `Diwan profiles ${data.list.length} Arab League countries: ${pub} have published a national AI strategy, ${ann} have announced one without a full public text, and ${none} have none we could find. Every fact links to an official source.`;
+const updated = newestChecked(data.list);
+const groups = data.groups.map((g) => ({ ...g, list: [...g.list].sort(byName(lang)) }));
+const links = groups.flatMap((g) => g.list).map((c) => ({ name: c.name[lang], href: localePath(lang, `/country/${c.id}/`) }));
+const mark = { published: '✓', announced: '◐', none: '–' } as Record<string, string>;
+---
+<Base lang={lang} path={path} title={title} description={answer} ogImage={ogPage(lang, 'hub-country')} ogImageAlt={title} mdTwin={localePath(lang, '/country.md')} jsonld={[hubPage(lang, path, title, answer, links, updated), breadcrumbs(crumbs)]}>
+  <div class="wrap">
+    <PageHead lang={lang} crumbs={crumbs} eyebrow={W.countries} icon="globe" title={title} lead={answer}>
+      <p class="muted">{W.hubLead} {W.noRanking} · {W.lastChecked}: <time datetime={updated}>{updated}</time></p>
+    </PageHead>
+
+    <nav aria-label={W.region}>
+      <ul class="chip-nav">
+        {groups.map((g) => <li><a href={`#r-${g.id}`}>{regionGroupLabel(g.id, lang)} <span class="count">{g.list.length}</span></a></li>)}
+      </ul>
+    </nav>
+
+    {groups.map((g) => (
+      <section class="section co-sector" id={`r-${g.id}`} aria-labelledby={`rh-${g.id}`}>
+        <h2 id={`rh-${g.id}`}>{regionGroupLabel(g.id, lang)} <span class="count">{g.list.length}</span></h2>
+        <ul class="co-cards">
+          {g.list.map((c) => (
+            <li>
+              <article class="card ct-card">
+                <div class="card-top">
+                  <span class="ct-code" aria-hidden="true">{c.code}</span>
+                  <div class="card-title">
+                    <h3><a href={localePath(lang, `/country/${c.id}/`)}>{c.name[lang]}</a></h3>
+                    <div class="card-pub" lang={lang === 'ar' ? 'en' : 'ar'}>{c.name[lang === 'ar' ? 'en' : 'ar']}</div>
+                  </div>
+                </div>
+                <ul class="ct-facts">
+                  <li class={`ct-s ct-${c.strategy_status}`}><span aria-hidden="true">{mark[c.strategy_status]}</span> {W.status[c.strategy_status]}</li>
+                  <li>{W.authCount(c.authorities.length)}</li>
+                  <li>{W.coCount(c.companies.length)}</li>
+                </ul>
+              </article>
+            </li>
+          ))}
+        </ul>
+      </section>
+    ))}
+  </div>
+</Base>
+
+<style>
+  .ct-code { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border-radius: 12px; background: var(--emerald-100); color: var(--emerald-800); font-weight: 700; font-size: 0.95rem; letter-spacing: 0.04em; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .ct-facts { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.2rem; font-size: 0.9rem; color: var(--muted); }
+  .ct-s { font-weight: 700; color: var(--ink); }
+  .ct-s span { display: inline-block; min-width: 1.1em; text-align: center; }
+  .ct-published span { color: var(--emerald-700); }
+  .ct-announced span { color: var(--gold-700); }
+  .ct-none { color: var(--muted); font-weight: 500; }
+  time { white-space: nowrap; }
+</style>

@@ -8,6 +8,7 @@ import { t, localePath, regionLabel } from '../../lib/i18n.js';
 import { breadcrumbs, communitiesLd } from '../../lib/seo.js';
 import { coverOf, backgroundOf, CARD } from '../../lib/covers.js';
 import { getFeed, txt, reportUrl, communityKind, langName, cityName, TODAY } from '../../lib/updates.js';
+import { getCountryData } from '../../lib/countries.js';
 
 interface Props { lang: 'ar' | 'en' }
 const { lang } = Astro.props;
@@ -35,6 +36,7 @@ const countries = [...new Set(list.flatMap((c) => c.countries))];
 const answer = lang === 'ar'
   ? `${active} مجتمعًا نشطًا لبناة وكلاء الذكاء الاصطناعي والنماذج اللغوية في ${countries.length} دول من المنطقة وعبر الإنترنت، ولكل منها نشاط مثبت خلال الأشهر الستة الماضية.`
   : `${active} active communities of people who build with AI agents and LLMs, in ${countries.length} MENA countries and online. Each one showed activity in the last 6 months.`;
+const countryHref = (await getCountryData()).hrefOf;
 const updated = list.map((c) => c.checked).filter(Boolean).sort().at(-1) || '';
 ---
 <Base lang={lang} path={path} title={L.communitiesHubTitle} description={answer} mdTwin={localePath(lang, '/communities.md')} jsonld={[communitiesLd(lang, path, L.communitiesHubTitle, answer, list, updated), breadcrumbs(crumbs)]}>
@@ -60,7 +62,7 @@ const updated = list.map((c) => c.checked).filter(Boolean).sort().at(-1) || '';
           {g.list.map((c) => {
             const name = txt(c, 'name', lang);
             const sum = txt(c, 'summary', lang);
-            const where = [c.cities.map((x: string) => cityName(x, lang)).join(sep), c.countries.length > 1 ? c.countries.map((x: string) => regionLabel(x, lang)).join(sep) : ''].filter(Boolean).join(' · ');
+            const cities = c.cities.map((x: string) => cityName(x, lang)).join(sep);
             const future = c.activity_date > TODAY;
             return (
               <li id={`c-${c.id}`} class="comm-item">
@@ -70,7 +72,11 @@ const updated = list.map((c) => c.checked).filter(Boolean).sort().at(-1) || '';
                     <span class="card-icon"><Icon name="users" size={22} /></span>
                     <div class="card-title">
                       <h3 lang={name.en ? 'en' : undefined} dir={name.en ? 'ltr' : undefined}><a href={c.url} rel="noopener">{name.text}</a></h3>
-                      <div class="card-pub">{[where, communityKind(c.kind, lang)].filter(Boolean).join(' · ')}</div>
+                      <div class="card-pub">
+                        {cities && <>{cities} · </>}
+                        {c.countries.map((x: string, i: number) => <>{i > 0 && sep}{countryHref(x) ? <a class="over" href={localePath(lang, countryHref(x))}>{regionLabel(x, lang)}</a> : regionLabel(x, lang)}</>)}
+                        {c.countries.length > 0 && ' · '}{communityKind(c.kind, lang)}
+                      </div>
                     </div>
                   </div>
                   <p class="card-text" lang={sum.en ? 'en' : undefined} dir={sum.en ? 'ltr' : undefined}>{sum.text}</p>

@@ -14,6 +14,7 @@ import Icon from '../components/Icon.astro';
 import { t, other, dir, localePath, absUrl, ogLocale, REPO, GITHUB } from '../lib/i18n.js';
 import { ldJson, organization, website } from '../lib/seo.js';
 import { fitDesc, fitTitle } from '../lib/md.js';
+import { getCountries } from '../lib/data.js';
 
 interface Props {
   lang: 'ar' | 'en';
@@ -45,6 +46,8 @@ const nav = [
   { key: 'directory', href: '/directory/', under: ['/directory/', '/for/', '/entry/', '/type/', '/works-with/'] },
   { key: 'industries', href: '/industry/', under: ['/industry/', '/task/'] },
   { key: 'companies', href: '/company/', under: ['/company/'] },
+  // Countries only when the data has country profiles.
+  ...((await getCountries()).length ? [{ key: 'countries', href: '/country/', under: ['/country/'] }] : []),
   { key: 'updates', href: '/updates/', under: ['/updates/', '/events/', '/communities/'] },
   { key: 'navIndex', href: '/agent-ready-index/', under: ['/agent-ready-index/'] },
   { key: 'about', href: '/about/', under: ['/about/', '/manifesto/', '/governance/', '/faq/'] },
@@ -149,6 +152,7 @@ const contributeHref = localePath(lang, '/about/#contribute');
             <li><a href={localePath(lang, '/directory/')}>{L.directory}</a></li>
             <li><a href={localePath(lang, '/industry/')}>{L.industries}</a></li>
             <li><a href={localePath(lang, '/company/')}>{L.companies}</a></li>
+            {nav.some((n) => n.key === 'countries') && <li><a href={localePath(lang, '/country/')}>{L.countries}</a></li>}
             <li><a href={localePath(lang, '/updates/')}>{L.updates}</a></li>
             <li><a href={localePath(lang, '/events/')}>{L.events}</a></li>
             <li><a href={localePath(lang, '/communities/')}>{L.communities}</a></li>

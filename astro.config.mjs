@@ -2,7 +2,7 @@
 // Arabic is the main language at "/". English lives at "/en/".
 import { defineConfig } from 'astro/config';
 import sitemap from '@astrojs/sitemap';
-import { getEntries } from './src/lib/data.js';
+import { getEntries, getCountries } from './src/lib/data.js';
 import { syncLogos, companyLogoEntry } from './src/lib/logos.js';
 import { getCatalog } from './src/lib/catalog.js';
 import { getFeed } from './src/lib/updates.js';
@@ -54,8 +54,13 @@ export default defineConfig({
         const news = n && feed.news.find((x) => x.id === n[1]);
         const v = item.url.match(/\/events\/([^/]+)\/$/);
         const ev = v && feed.events.find((x) => x.id === v[1]);
+        // Country pages use the day their sources were checked.
+        const cm = item.url.match(/\/country\/(?:([a-z]{2})\/)?$/);
+        const countries = cm ? await getCountries() : [];
+        const country = cm && (cm[1] ? countries.find((x) => x.id === cm[1]) : null);
+        const countryHub = cm && !cm[1] ? countries.map((x) => x.sources_checked).filter(Boolean).sort().at(-1) : '';
         const newest = [scan?.date || '', feed.newest, ...entries.map((x) => x.last_checked)].filter(Boolean).sort().at(-1);
-        const d = e ? e.last_checked : news ? news.checked || news.date : ev ? ev.checked : newest;
+        const d = e ? e.last_checked : news ? news.checked || news.date : ev ? ev.checked : country ? country.sources_checked : countryHub || newest;
         if (d) item.lastmod = new Date(`${String(d).slice(0, 10)}T00:00:00Z`).toISOString();
         return item;
       },

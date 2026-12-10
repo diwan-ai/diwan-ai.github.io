@@ -4,6 +4,7 @@
 // data-kind feeds the filter chips on /updates/.
 import Icon from './Icon.astro';
 import CoLogo from './CoLogo.astro';
+import Place from './Place.astro';
 import { t, localePath } from '../lib/i18n.js';
 import { coverOf, backgroundOf, CARD } from '../lib/covers.js';
 import { getFeed, txt, reportUrl, kindLabel, itemPath, eventPlace, eventDates, eventKind, isUpcoming, digestTitle } from '../lib/updates.js';
@@ -40,7 +41,7 @@ const cover = coverOf(it.id, lang, backgroundOf(row.kind, isEvent ? it.kind : ''
       {(title.en || line?.en) && <span class="chip chip-en">{L.inEnglish}</span>}
     </div>
     <H class="upd-title" lang={title.en ? 'en' : undefined} dir={title.en ? 'ltr' : undefined}><a href={href}>{title.text}</a></H>
-    {isEvent && <p class="upd-place"><Icon name="globe" size={15} /> {eventKind(it.kind, lang)} · {eventPlace(it, lang)}</p>}
+    {isEvent && <p class="upd-place"><Icon name="globe" size={15} /> {eventKind(it.kind, lang)} · <Place e={it} lang={lang} over /></p>}
     {line && <p class="card-text" lang={line.en ? 'en' : undefined} dir={line.en ? 'ltr' : undefined}>{line.text}</p>}
     {isDigest && (
       <p class="card-text">

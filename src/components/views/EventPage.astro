@@ -3,6 +3,7 @@
 // an «add to calendar» .ics file, the official link and a «report a problem» link.
 import Base from '../../layouts/Base.astro';
 import Icon from '../Icon.astro';
+import Place from '../Place.astro';
 import Crumbs from '../Crumbs.astro';
 import CoLogo from '../CoLogo.astro';
 import UpdateCard from '../UpdateCard.astro';
@@ -62,7 +63,7 @@ const others = [...feed.upcoming, ...feed.past].filter((x) => x.id !== e.id).sli
       <h2 id="facts-title" class="sr-only">{L.newsDetail}</h2>
       <dl class="facts">
         <div><dt><Icon name="calendar" size={18} />{L.dates}</dt><dd><time datetime={e.starts}>{eventDates(e)}</time></dd></div>
-        <div><dt><Icon name="globe" size={18} />{L.place}</dt><dd>{place}</dd></div>
+        <div><dt><Icon name="globe" size={18} />{L.place}</dt><dd><Place e={e} lang={lang} /></dd></div>
         <div><dt><Icon name="tag" size={18} />{L.type}</dt><dd>{kind}</dd></div>
         <div><dt><Icon name="users" size={18} />{L.organizer}</dt><dd><bdi>{e.organizer}</bdi></dd></div>
         {company && <div><dt><Icon name="building" size={18} />{L.company}</dt><dd><a class="upd-co" href={localePath(lang, `/company/${company.id}/`)}><CoLogo c={company} lang={lang} size={24} /><bdi>{company.name[lang]}</bdi></a></dd></div>}

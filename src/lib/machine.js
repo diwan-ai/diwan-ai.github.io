@@ -1,5 +1,5 @@
 // Plain text and markdown files for AI agents: llms.txt, llms-full.txt and the .md twins of key pages.
-import { getEntries, getText, getLatestScan, REPO_BLOB } from './data.js';
+import { getEntries, getText, getLatestScan, getCountries, REPO_BLOB } from './data.js';
 import { cleanDoc, sections } from './md.js';
 import { SITE, REPO, GITHUB, t, localePath, typeLabel, typeOne, regionLabel, countByType, editUrl, fmtDate } from './i18n.js';
 import { FACT, FAQ, FACT_TITLE, entryLead } from './content.js';
@@ -50,6 +50,7 @@ export async function llmsTxt() {
     ...(feed.news.length ? ['## Latest releases and company updates', '', ...feed.news.slice(0, 15).map((n) => `- ${n.date}: [${n.title.en}](${abs(`/en/updates/${n.id}/`)})`), ''] : []),
   ];
   const upd = updLines.length ? `${updLines.join('\n')}\n` : '';
+  const countries = await getCountries();
   return `# Diwan
 
 > ${FACT.en}
@@ -71,7 +72,7 @@ Entries in the directory right now: ${entries.length} (the number grows; read /i
 - [Updates](${abs('/en/updates/')}) ([markdown](${abs('/en/updates.md')}), [RSS](${abs('/en/updates.xml')})): new releases, company updates and events about AI agents and LLMs, collected every day from trusted sources
 - [Events](${abs('/en/events/')}) ([markdown](${abs('/en/events.md')}), [iCal](${abs('/events.ics')})): upcoming and past AI agent events in the region or for Arabic
 - [Communities](${abs('/en/communities/')}) ([markdown](${abs('/en/communities.md')})): active AI agent and LLM builder communities in the region
-
+${countries.length ? `- [Countries](${abs('/en/country/')}) ([markdown](${abs('/en/country.md')})): AI profiles of the ${countries.length} Arab League countries: national strategy, authorities, laws and national models, each fact with an official source (no ranking)\n` : ''}
 ## Arabic versions (markdown)
 
 - [عن ديوان](${abs('/about.md')})
@@ -83,7 +84,7 @@ Entries in the directory right now: ${entries.length} (the number grows; read /i
 - [المستجدات](${abs('/updates.md')}) ([RSS](${abs('/updates.xml')}))
 - [الفعاليات](${abs('/events.md')})
 - [المجتمعات](${abs('/communities.md')})
-
+${countries.length ? `- [الدول](${abs('/country.md')})\n` : ''}
 ## Data
 
 - [index.json](${abs('/index.json')}): the full directory as JSON (same data as the diwan repo)
@@ -98,7 +99,7 @@ ${industries.length ? `## By industry\n\n${industries.map((f) => `- [${f.en}](${
 
 ${cat.companies.map((c) => `- [${c.name.en}](${abs(`/en/company/${c.id}/`)}): ${nEntries(c.entries.length)}${c.scan ? `, Agent-Ready score ${c.scan.score}/100` : ''}`).join('\n')}
 
-${upd}## Directory by type
+${countries.length ? `## Country AI profiles\n\nFacts only, each with an official source link. No country score or ranking.\n\n${countries.map((c) => `- [${c.name.en}](${abs(`/en/country/${c.id}/`)}) ([markdown](${abs(`/en/country/${c.id}.md`)})): ${c.summary.en}`).join('\n')}\n\n` : ''}${upd}## Directory by type
 
 ${types.map((ty) => `- [${ty.en}](${abs(`/en/type/${ty.id}/`)}): ${nEntries(ty.count)}`).join('\n')}
 
@@ -141,6 +142,15 @@ export async function llmsFullTxt() {
     out.push((await updatesMd('ar')).replace(/^# .*\n/, '').replace(/^## /gm, '### '), '');
     out.push('## Communities / المجتمعات', '');
     out.push((await communitiesMd('en')).replace(/^# .*\n/, '').replace(/^## /gm, '### '), '');
+  }
+  // Country AI profiles, in English then Arabic.
+  const countries = await getCountries();
+  if (countries.length) {
+    out.push('## Country AI profiles / الذكاء الاصطناعي في الدول العربية', '', 'Facts only, each with an official source link. No country score or ranking.', '');
+    for (const c of countries) {
+      out.push((await countryMd(c.id, 'en')).replace(/^## /gm, '#### ').replace(/^# /, '### '), '');
+      out.push((await countryMd(c.id, 'ar')).replace(/^## /gm, '#### ').replace(/^# /, '### '), '');
+    }
   }
   return out.join('\n');
 }
@@ -314,5 +324,55 @@ export async function communitiesMd(lang) {
     if (c.status === 'inactive') out.push(`- ${L.status}: ${L.inactive}`);
     out.push('');
   }
+  return out.join('\n');
+}
+
+// ---------- Country AI profiles: markdown twins ----------
+
+/** Markdown twin of the countries hub. Short text when the data has no countries. */
+export async function countriesMd(lang) {
+  const { getCountryData, CW, regionGroupLabel, byName, newestChecked } = await import('./countries.js');
+  const W = CW[lang];
+  const data = await getCountryData();
+  const out = [`# ${W.hubTitle}`, '', W.hubLead, ''];
+  if (!data.list.length) return [...out, lang === 'ar' ? 'لا توجد ملفات دول بعد.' : 'No country profiles yet.', ''].join('\n');
+  out.push(`${W.lastChecked}: ${newestChecked(data.list)}`, '');
+  for (const g of data.groups) {
+    out.push(`## ${regionGroupLabel(g.id, lang)}`, '');
+    for (const c of [...g.list].sort(byName(lang))) {
+      out.push(`- [${c.name[lang]}](${abs(localePath(lang, `/country/${c.id}/`))}) ([markdown](${abs(localePath(lang, `/country/${c.id}.md`))})): ${W.status[c.strategy_status]} · ${W.authCount(c.authorities.length)} · ${W.coCount(c.companies.length)}`);
+    }
+    out.push('');
+  }
+  return out.join('\n');
+}
+
+/** Markdown twin of one country page: every fact with its source link. */
+export async function countryMd(id, lang) {
+  const { getCountryData, CW, regionGroupLabel } = await import('./countries.js');
+  const L = t(lang);
+  const W = CW[lang];
+  const c = (await getCountryData()).byId.get(id);
+  const sep = lang === 'ar' ? '، ' : ', ';
+  const o = lang === 'ar' ? 'en' : 'ar';
+  const y = (v) => (v ? String(v) : W.yearUnknown);
+  const out = [`# ${c.name[lang]} (${c.name[o]})`, '', c.summary[lang], ''];
+  out.push(`- ${W.region}: ${regionGroupLabel(c.region, lang)}`, `- ${W.strategy}: ${W.status[c.strategy_status]}`, `- ${W.lastChecked}: ${c.sources_checked}`, `- ${lang === 'ar' ? 'الصفحة' : 'Page'}: ${abs(localePath(lang, `/country/${c.id}/`))}`, '');
+  out.push(`## ${W.strategy}`, '');
+  if (!c.strategy.length) out.push(W.noStrategy(c.sources_checked), '');
+  else {
+    if (c.strategy_status === 'announced') out.push(W.noStrategyText(c.sources_checked), '');
+    for (const d of c.strategy) out.push(`- [${d.title[lang]}](${d.url}) · ${y(d.year)} · ${W.publisher}: ${d.publisher[lang]}${d.lang.length ? ` · ${W.langs}: ${d.lang.map((x) => langName(x, lang)).join(sep)}` : ''}`);
+    out.push('');
+  }
+  if (c.authorities.length) out.push(`## ${W.authorities}`, '', ...c.authorities.map((a) => `- [${a.name[lang]}](${a.url}) · ${W.role[a.role] || W.role.other}`), '');
+  if (c.laws.length) out.push(`## ${W.laws}`, '', ...c.laws.map((d) => `- [${d.title[lang]}](${d.url}) · ${W.kind[d.kind] || W.kind.other} · ${y(d.year)}`), '');
+  if (c.national_models.length) out.push(`## ${W.models}`, '', ...c.national_models.map((m) => `- [${m.name[lang]}](${m.url})${m.entry ? ` · ${W.inDiwan}: ${abs(localePath(lang, `/entry/${m.entry}/`))}` : ''}`), '');
+  if (c.open_data) out.push(`## ${W.openData}`, '', `- [${c.open_data.name[lang]}](${c.open_data.url})`, '');
+  if (c.initiatives.length) out.push(`## ${W.initiatives}`, '', ...c.initiatives.map((x) => `- [${x.title[lang]}](${x.url})`), '');
+  if (c.companies.length) out.push(`## ${W.companies}`, '', ...c.companies.map((x) => `- [${x.name[lang]}](${abs(localePath(lang, `/company/${x.id}/`))})${x.scan ? ` · ${L.agentReady}: ${x.scan.score}/100` : ''}`), '');
+  if (c.entries.length) out.push(`## ${W.entries}`, '', ...c.entries.map((e) => `- [${e.name}](${abs(localePath(lang, `/entry/${e.id}/`))}): ${e.summary[lang]}`), '');
+  if (c.events.length) out.push(`## ${W.events}`, '', ...c.events.map((e) => `- ${eventDates(e)}: [${txt(e, 'title', lang).text}](${abs(localePath(lang, `/events/${e.id}/`))})`), '');
+  if (c.communities.length) out.push(`## ${W.communities}`, '', ...c.communities.map((x) => `- [${txt(x, 'name', lang).text}](${x.url})`), '');
   return out.join('\n');
 }

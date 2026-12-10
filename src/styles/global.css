@@ -99,6 +99,14 @@ main:focus { outline: none; }
   .lang-switch, .btn-contribute { display: inline-flex; }
   .nav-mobile { display: none; }
 }
+/* Seven menu items: keep each on one line, and make them tighter on narrow desktops. */
+.nav-desktop a { white-space: nowrap; }
+@media (min-width: 1000px) and (max-width: 1239px) {
+  .nav-desktop { margin-inline-start: 0.75rem; }
+  .nav-desktop ul { gap: 0; }
+  .nav-desktop a { padding-inline: 0.42rem; font-size: 0.92rem; }
+  .btn-contribute { padding-inline: 0.75rem; }
+}
 
 /* ---------- Generic sections ---------- */
 .section { padding-block: 2rem; }

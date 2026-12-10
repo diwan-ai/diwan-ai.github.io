@@ -223,3 +223,34 @@ export async function getTargets() {
     return [];
   }
 }
+
+// ---------- Country AI profiles (index.json `countries`; empty when the data has none) ----------
+
+const t2 = (x) => ({ ar: x?.ar || x?.en || '', en: x?.en || x?.ar || '' });
+const arr = (x) => (Array.isArray(x) ? x : []);
+let countriesPromise;
+/**
+ * The 22 country profiles from index.json. Never throws. When index.json has no `countries`,
+ * this is an empty list: then the country pages and the menu item are not built.
+ */
+export function getCountries() {
+  countriesPromise ??= (async () => {
+    const list = arr((await getIndex()).countries).filter((c) => c && /^[a-z]{2}$/.test(c.id || ''));
+    return list.map((c) => ({
+      id: c.id,
+      code: c.id.toUpperCase(),
+      name: t2(c.name),
+      region: c.region || 'other',
+      summary: t2(c.summary),
+      strategy_status: c.strategy_status || 'none',
+      strategy: arr(c.strategy).map((d) => ({ ...d, title: t2(d.title), publisher: t2(d.publisher), lang: arr(d.lang) })),
+      authorities: arr(c.authorities).map((a) => ({ ...a, name: t2(a.name) })),
+      laws: arr(c.laws).map((d) => ({ ...d, title: t2(d.title) })),
+      national_models: arr(c.national_models).map((m) => ({ ...m, name: t2(m.name) })),
+      open_data: c.open_data?.url ? { url: c.open_data.url, name: t2(c.open_data.name) } : null,
+      initiatives: arr(c.initiatives).map((x) => ({ ...x, title: t2(x.title) })),
+      sources_checked: c.sources_checked || '',
+    }));
+  })();
+  return countriesPromise;
+}
