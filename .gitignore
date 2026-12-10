@@ -6,3 +6,4 @@ dist/
 # Logo cache and the served copies (made at build time)
 .cache/
 public/logos/
+.claude/worktrees/
