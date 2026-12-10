@@ -32,7 +32,8 @@ const MAX_REQUESTS = 3; // per entry
 // These entries show the type icon until someone sets `logo` by hand in the data.
 export const DROP = {};
 
-const sourceKey = (e) => [e.logo || '', e.repo || '', e.url].join('|');
+// 'v2': only organisation avatars (no personal photos). Changing it refreshes the cache.
+const sourceKey = (e) => ['v2', e.logo || '', e.repo || '', e.url].join('|');
 
 /** Find, download and resize the logo of every entry. Safe: never throws. */
 export async function syncLogos(entries, log = console) {
@@ -118,6 +119,14 @@ async function findLogo(e, budget) {
   }
   const gh = githubOwner(e);
   if (gh) {
+    // Use the avatar only when the owner is an organisation. A personal account shows a person's
+    // photo, which is not a logo; those entries get the type icon instead.
+    const headers = { 'User-Agent': UA, Accept: 'application/vnd.github+json' };
+    if (process.env.GITHUB_TOKEN) headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
+    budget.left -= 1;
+    const who = await fetch(`https://api.github.com/users/${gh}`, { headers, signal: AbortSignal.timeout(8000) });
+    if (!who.ok) throw new Error(`HTTP ${who.status} for GitHub user ${gh}`);
+    if ((await who.json()).type !== 'Organization') return null;
     const from = `https://github.com/${gh}.png?size=128`;
     const buf = await bytes(await get(from, budget));
     if (await isIdenticon(buf)) return null; // GitHub's default avatar says nothing about the owner
@@ -126,7 +135,7 @@ async function findLogo(e, budget) {
   const hf = hfOwner(e);
   if (hf) {
     // The public API has one route for organisations and one for users. Avatar paths may be relative.
-    for (const kind of ['organizations', 'users']) {
+    for (const kind of ['organizations']) { // organisations only: user avatars are personal photos
       try {
         const res = await get(`https://huggingface.co/api/${kind}/${hf}/overview`, budget, 'application/json');
         const { avatarUrl } = await res.json();

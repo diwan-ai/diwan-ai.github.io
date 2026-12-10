@@ -38,6 +38,8 @@ jobs:
           key: logos-${{ github.run_id }}
           restore-keys: logos-
       - name: Build (data from GitHub)
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: npm run build:remote
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
