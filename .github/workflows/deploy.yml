@@ -29,6 +29,14 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # Keep the publisher logos between runs, so we do not download them every day.
+      # The build fetches again any logo older than 30 days (see src/lib/logos.js).
+      - name: Logo cache
+        uses: actions/cache@v4
+        with:
+          path: .cache/logos
+          key: logos-${{ github.run_id }}
+          restore-keys: logos-
       - name: Build (data from GitHub)
         run: npm run build:remote
       - uses: actions/configure-pages@v5

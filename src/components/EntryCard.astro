@@ -3,8 +3,10 @@
 import Icon from './Icon.astro';
 import Badge from './Badge.astro';
 import { localePath, typeOne, regionLabel } from '../lib/i18n.js';
+import { getLogo } from '../lib/logos.js';
 interface Props { e: any; lang: 'ar' | 'en'; showType?: boolean }
 const { e, lang, showType = true } = Astro.props;
+const logo = getLogo(e.id);
 const search = [e.name, e.publisher, e.summary.en, e.summary.ar, ...e.tags, e.type].join(' ').toLowerCase();
 ---
 <li
@@ -16,7 +18,9 @@ const search = [e.name, e.publisher, e.summary.en, e.summary.ar, ...e.tags, e.ty
 >
   <article class="card reveal">
     <div class="card-top">
-      <span class="card-icon"><Icon name={e.type} size={22} /></span>
+      {logo
+        ? <span class="card-icon logo-box"><img src={logo.src} alt={e.publisher} width="40" height="40" loading="lazy" decoding="async" /></span>
+        : <span class="card-icon"><Icon name={e.type} size={22} /></span>}
       <div>
         <h3><a href={localePath(lang, `/entry/${e.id}/`)}>{e.name}</a></h3>
         <div class="card-pub">{e.publisher}</div>

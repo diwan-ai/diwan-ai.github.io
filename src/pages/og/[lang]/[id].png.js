@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { getEntries } from '../../../lib/data.js';
 import { typeOne, t } from '../../../lib/i18n.js';
+import { getLogoDataUrl } from '../../../lib/logos.js';
 
 const FONT_DIR = join(process.cwd(), 'node_modules/@fontsource/ibm-plex-sans-arabic/files');
 const font = (sub, w) => readFileSync(join(FONT_DIR, `ibm-plex-sans-arabic-${sub}-${w}-normal.woff`));
@@ -39,6 +40,7 @@ export async function GET({ params, props }) {
   const align = 'stretch';
   const text = { textAlign: rtl ? 'right' : 'left' };
   const name = e.name.length > 48 ? `${e.name.slice(0, 46)}…` : e.name;
+  const pubLogo = getLogoDataUrl(e.id);
   const summary = e.summary[lang].length > 150 ? `${e.summary[lang].slice(0, 148)}…` : e.summary[lang];
 
   // The root has no padding: satori adds padding outside a fixed size. The inner box is placed by hand.
@@ -55,7 +57,15 @@ export async function GET({ params, props }) {
       h('div', { display: 'flex', fontSize: 26, color: '#c9a24b', padding: '6px 18px', border: '2px solid #c9a24b', borderRadius: 999 }, typeOne(e.type, lang)),
     ]),
     h('div', { display: 'flex', flexDirection: 'column', alignItems: align, gap: 18 }, [
-      h('div', { ...text, fontSize: 68, fontWeight: 700, lineHeight: 1.2 }, name),
+      pubLogo
+        ? h('div', { display: 'flex', flexDirection: row, alignItems: 'center', gap: 28 }, [
+          // The publisher logo on a white rounded square, so dark and see-through logos both show.
+          h('div', { display: 'flex', width: 112, height: 112, flexShrink: 0, borderRadius: 24, backgroundColor: '#fff', padding: 8 }, [
+            { type: 'img', props: { src: pubLogo, width: 96, height: 96, style: { borderRadius: 16 } } },
+          ]),
+          h('div', { ...text, flex: 1, fontSize: 64, fontWeight: 700, lineHeight: 1.2 }, name),
+        ])
+        : h('div', { ...text, fontSize: 68, fontWeight: 700, lineHeight: 1.2 }, name),
       h('div', { ...text, fontSize: 32, lineHeight: 1.6, color: '#dcefe7' }, summary),
     ]),
     h('div', { display: 'flex', flexDirection: row, justifyContent: 'space-between', alignItems: 'center', fontSize: 26, color: '#cfe3da' }, [

@@ -212,6 +212,9 @@ a.stat:hover { transform: translateY(-3px); box-shadow: var(--shadow-lift); bord
 .crumbs a { display: inline-flex; align-items: center; min-height: 44px; }
 .entry-head { display: flex; gap: 1rem; align-items: flex-start; }
 .entry-icon { width: 56px; height: 56px; display: grid; place-items: center; border-radius: 14px; background: var(--emerald-700); color: #fff; flex: none; }
+/* A publisher logo in place of the type icon: a rounded white square with a light border. */
+.logo-box { background: var(--white); border: 1px solid var(--line); overflow: hidden; }
+.logo-box img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .entry-head h1 { margin-block-end: 0.4rem; overflow-wrap: anywhere; }
 .entry-layout { display: grid; gap: 1.5rem; padding-block-end: 3rem; }
 @media (min-width: 900px) { .entry-layout { grid-template-columns: minmax(0, 1fr) 20rem; align-items: start; } }

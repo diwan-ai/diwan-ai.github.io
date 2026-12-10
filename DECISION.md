@@ -34,3 +34,15 @@ the font files must be `.woff` (not `.woff2`).
 
 `src/lib/data.js` reads the sibling repos (`../diwan`, `../agent-ready-index`, `../.github`) when they exist, and GitHub raw files when not (CI).
 `DIWAN_REMOTE=1` forces GitHub. The site never hardcodes entry counts. If there is no Agent-Ready Index scan yet, the page says so and shows no score.
+
+## 4. Publisher logos: found at build time, served from our site (2026-12-10)
+
+**Decision:** we find each entry's logo at build time, make it a small 96x96 WebP with `sharp` (0.35.6, checked on npm, the image tool Astro uses), and serve it from `/logos/`. No hot-linking to other sites.
+
+**Order:** `logo` in the data (set by hand), then the GitHub owner avatar, then the Hugging Face org or user avatar (public API `https://huggingface.co/api/organizations/<name>/overview`, then `/api/users/<name>/overview`, field `avatarUrl`, tested with curl), then the site's own icon. No logo: the page shows the type icon.
+
+**Checks:** GitHub default avatars (identicons), blank images, tiny icons (under 32px) and wide word marks are skipped. We never use the GitHub or Hugging Face site icon, because it is the platform's logo, not the publisher's.
+
+**Cache:** `.cache/logos/` (not in git, kept in CI with `actions/cache`). A logo is fetched again after 30 days; a failed one after 7 days. A failed logo never stops the build. All code is in `src/lib/logos.js`.
+
+**Fair use:** logos only identify the resource. The footer says so and tells owners how to ask for removal.

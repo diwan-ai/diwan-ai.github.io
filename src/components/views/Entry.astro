@@ -10,10 +10,12 @@ import { t, localePath, absUrl, typeLabel, typeOne, regionLabel, editUrl, fmtDat
 import { entryLd, breadcrumbs } from '../../lib/seo.js';
 import { entryLead } from '../../lib/content.js';
 import { clip } from '../../lib/md.js';
+import { getLogo } from '../../lib/logos.js';
 
 interface Props { lang: 'ar' | 'en'; e: any }
 const { lang, e } = Astro.props;
 const L = t(lang);
+const logo = getLogo(e.id);
 const path = `/entry/${e.id}/`;
 const pageUrl = absUrl(localePath(lang, path));
 const lead = entryLead(e, lang);
@@ -52,7 +54,9 @@ const strings = JSON.stringify({ copied: L.copied });
     <div class="page-head">
       <Crumbs items={crumbs} label={L.breadcrumbs} />
       <div class="entry-head">
-        <span class="entry-icon"><Icon name={e.type} size={30} /></span>
+        {logo
+          ? <span class="entry-icon logo-box"><img src={logo.src} alt={e.publisher} width="56" height="56" decoding="async" fetchpriority="high" /></span>
+          : <span class="entry-icon"><Icon name={e.type} size={30} /></span>}
         <div>
           <h1 dir="auto">{e.name}</h1>
           <div class="card-meta">
