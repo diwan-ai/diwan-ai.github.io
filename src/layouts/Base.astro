@@ -1,0 +1,158 @@
+---
+// The page frame: <head> with all SEO and share tags, header, footer.
+// Every page passes its language and its Arabic-form path (e.g. "/directory/").
+import '@fontsource/ibm-plex-sans-arabic/arabic-400.css';
+import '@fontsource/ibm-plex-sans-arabic/arabic-700.css';
+import '@fontsource/ibm-plex-sans-arabic/latin-400.css';
+import '@fontsource/ibm-plex-sans-arabic/latin-700.css';
+import '../styles/global.css';
+import ar400 from '@fontsource/ibm-plex-sans-arabic/files/ibm-plex-sans-arabic-arabic-400-normal.woff2?url';
+import ar700 from '@fontsource/ibm-plex-sans-arabic/files/ibm-plex-sans-arabic-arabic-700-normal.woff2?url';
+import la400 from '@fontsource/ibm-plex-sans-arabic/files/ibm-plex-sans-arabic-latin-400-normal.woff2?url';
+import la700 from '@fontsource/ibm-plex-sans-arabic/files/ibm-plex-sans-arabic-latin-700-normal.woff2?url';
+import Icon from '../components/Icon.astro';
+import { t, other, dir, localePath, absUrl, ogLocale, REPO, GITHUB } from '../lib/i18n.js';
+import { ldJson, organization, website } from '../lib/seo.js';
+
+interface Props {
+  lang: 'ar' | 'en';
+  path: string;
+  title: string;
+  description: string;
+  ogImage?: string;
+  ogImageAlt?: string;
+  ogType?: string;
+  jsonld?: object[];
+  noindex?: boolean;
+  mdTwin?: string;
+}
+const { lang, path, title, description, ogImage = '/img/banner-pattern.jpg', ogImageAlt, ogType = 'website', jsonld = [], noindex = false, mdTwin } = Astro.props;
+const L = t(lang);
+const o = other(lang);
+const here = localePath(lang, path);
+const canonical = absUrl(here);
+const altUrl = localePath(o, path);
+const fullTitle = path === '/' ? title : `${title} | ${L.siteName}`;
+const ogImg = absUrl(ogImage);
+const isPng = ogImage.endsWith('.png');
+const preload = lang === 'ar' ? [ar400, ar700] : [la400, la700];
+const allLd = [organization(lang), website(lang), ...jsonld];
+const nav = [
+  { key: 'home', href: '/' },
+  { key: 'directory', href: '/directory/' },
+  { key: 'index', href: '/agent-ready-index/' },
+  { key: 'manifesto', href: '/manifesto/' },
+  { key: 'contribute', href: '/about/' },
+];
+const isActive = (href: string) => (href === '/' ? path === '/' : path.startsWith(href) || (href === '/directory/' && (path.startsWith('/entry/') || path.startsWith('/type/'))));
+---
+<!doctype html>
+<html lang={lang} dir={dir(lang)}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    {noindex ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonical} />}
+    {!noindex && <link rel="alternate" hreflang="ar" href={absUrl(localePath('ar', path))} />}
+    {!noindex && <link rel="alternate" hreflang="en" href={absUrl(localePath('en', path))} />}
+    {!noindex && <link rel="alternate" hreflang="x-default" href={absUrl(localePath('ar', path))} />}
+    {preload.map((href) => <link rel="preload" href={href} as="font" type="font/woff2" crossorigin />)}
+    <meta name="theme-color" content="#0b4d3b" />
+    <link rel="icon" href="/img/logo-64.png" type="image/png" />
+    <link rel="apple-touch-icon" href="/img/logo-180.png" />
+    <link rel="alternate" type="text/plain" href="/llms.txt" title="llms.txt" />
+    <link rel="alternate" type="application/json" href="/index.json" title="Diwan directory (JSON)" />
+    {mdTwin && <link rel="alternate" type="text/markdown" href={mdTwin} title="Markdown" />}
+    <link rel="sitemap" href="/sitemap-index.xml" />
+
+    <meta property="og:site_name" content={L.siteName} />
+    <meta property="og:type" content={ogType} />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:image" content={ogImg} />
+    <meta property="og:image:width" content={isPng ? '1200' : '1280'} />
+    <meta property="og:image:height" content={isPng ? '630' : '640'} />
+    <meta property="og:image:alt" content={ogImageAlt || L.imageAlt} />
+    <meta property="og:locale" content={ogLocale(lang)} />
+    <meta property="og:locale:alternate" content={ogLocale(o)} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={fullTitle} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={ogImg} />
+    <meta name="twitter:image:alt" content={ogImageAlt || L.imageAlt} />
+
+    {allLd.map((obj) => <script type="application/ld+json" set:html={ldJson(obj)} />)}
+  </head>
+  <body>
+    <a class="skip" href="#main">{L.skip}</a>
+    <header class="site-header">
+      <div class="wrap header-row">
+        <a class="brand" href={localePath(lang, '/')} aria-label={L.siteName}>
+          <img src="/img/logo-96.png" alt="" width="40" height="40" />
+          <span class="brand-name">{L.siteName}</span>
+        </a>
+        <nav class="nav-desktop" aria-label={L.menu}>
+          <ul>
+            {nav.map((n) => (
+              <li><a href={localePath(lang, n.href)} aria-current={isActive(n.href) ? 'page' : undefined}>{L[n.key]}</a></li>
+            ))}
+          </ul>
+        </nav>
+        <a class="lang-switch" href={altUrl} hreflang={o} lang={o}><Icon name="globe" size={18} /><span>{L.switchLang}</span></a>
+        <details class="nav-mobile">
+          <summary aria-label={L.menu}><Icon name="menu" size={24} /><span class="sr-only">{L.menu}</span></summary>
+          <nav aria-label={L.menu}>
+            <ul>
+              {nav.map((n) => (
+                <li><a href={localePath(lang, n.href)} aria-current={isActive(n.href) ? 'page' : undefined}>{L[n.key]}</a></li>
+              ))}
+              <li><a href={altUrl} hreflang={o} lang={o}><Icon name="globe" size={18} /> {L.switchLang}</a></li>
+            </ul>
+          </nav>
+        </details>
+      </div>
+      <div class="motif-strip" aria-hidden="true"></div>
+    </header>
+
+    <main id="main" tabindex="-1">
+      <slot />
+    </main>
+
+    <footer class="site-footer">
+      <div class="motif-strip" aria-hidden="true"></div>
+      <div class="wrap footer-grid">
+        <div>
+          <a class="brand brand-footer" href={localePath(lang, '/')}>
+            <img src="/img/logo-96.png" alt="" width="36" height="36" loading="lazy" />
+            <span class="brand-name">{L.siteName}</span>
+          </a>
+          <p class="muted">{L.tagline}</p>
+        </div>
+        <nav aria-label={L.about}>
+          <ul class="footer-links">
+            <li><a href={localePath(lang, '/directory/')}>{L.directory}</a></li>
+            <li><a href={localePath(lang, '/agent-ready-index/')}>{L.index}</a></li>
+            <li><a href={localePath(lang, '/manifesto/')}>{L.manifesto}</a></li>
+            <li><a href={localePath(lang, '/governance/')}>{L.governance}</a></li>
+            <li><a href={localePath(lang, '/faq/')}>{L.faq}</a></li>
+            <li><a href={localePath(lang, '/about/')}>{L.about}</a></li>
+          </ul>
+        </nav>
+        <nav aria-label={L.forAgents}>
+          <ul class="footer-links">
+            <li><a href={GITHUB}>GitHub</a></li>
+            <li><a href={REPO}>diwan-ai/diwan</a></li>
+            <li><a href="/llms.txt">llms.txt</a></li>
+            <li><a href="/index.json">index.json</a></li>
+            <li><a href="/sitemap-index.xml">sitemap</a></li>
+          </ul>
+        </nav>
+      </div>
+      <div class="wrap footer-note muted">
+        <p>{L.footerData} {L.footerImages}</p>
+      </div>
+    </footer>
+  </body>
+</html>

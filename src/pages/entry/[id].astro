@@ -1,0 +1,9 @@
+---
+import Entry from '../../components/views/Entry.astro';
+import { getEntries } from '../../lib/data.js';
+export async function getStaticPaths() {
+  return (await getEntries()).map((e) => ({ params: { id: e.id }, props: { e } }));
+}
+const { e } = Astro.props;
+---
+<Entry lang="ar" e={e} />

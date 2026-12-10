@@ -1,0 +1,38 @@
+---
+// A full text page from a repo markdown file (manifesto, governance).
+import Base from '../../layouts/Base.astro';
+import Icon from '../Icon.astro';
+import { getText, REPO_BLOB } from '../../lib/data.js';
+import { cleanDoc, sections, paragraphs, render, plain, clip } from '../../lib/md.js';
+import { t, localePath } from '../../lib/i18n.js';
+import { breadcrumbs } from '../../lib/seo.js';
+
+interface Props { lang: 'ar' | 'en'; name: 'manifesto' | 'governance'; path: string; github: string }
+const { lang, name, path, github } = Astro.props;
+const L = t(lang);
+const doc = cleanDoc(await getText(name, lang), REPO_BLOB.org);
+const intro = paragraphs(sections(doc.body).intro);
+const description = clip(plain(intro[0] || doc.title));
+const crumbs = [{ name: L.home, href: localePath(lang, '/') }, { name: L[name], href: localePath(lang, path) }];
+const ld = {
+  '@context': 'https://schema.org',
+  '@type': 'Article',
+  headline: doc.title,
+  inLanguage: lang,
+  description,
+  url: new URL(localePath(lang, path), 'https://diwan-ai.github.io').href,
+  author: { '@id': 'https://diwan-ai.github.io/#organization' },
+  publisher: { '@id': 'https://diwan-ai.github.io/#organization' },
+  isBasedOn: github,
+};
+---
+<Base lang={lang} path={path} title={doc.title} description={description} ogType="article" jsonld={[ld, breadcrumbs(crumbs)]}>
+  <div class="wrap">
+    <article class="page-head prose">
+      <p class="eyebrow"><Icon name="star" size={16} /> {L[name]}</p>
+      <h1>{doc.title}</h1>
+      <div set:html={render(doc.body)} />
+      <p><a class="link-arrow" href={github}><Icon name="github" size={18} /> {L.readOnGithub}</a></p>
+    </article>
+  </div>
+</Base>

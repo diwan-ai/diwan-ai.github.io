@@ -1,0 +1,24 @@
+{
+  "name": "diwan-website",
+  "private": true,
+  "type": "module",
+  "description": "The Diwan website: a static, Arabic-first site for the open record of Arabic and MENA AI.",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.23.4"
+  },
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "build:remote": "DIWAN_REMOTE=1 astro build",
+    "preview": "astro preview"
+  },
+  "dependencies": {
+    "@astrojs/sitemap": "3.7.7",
+    "@fontsource/ibm-plex-sans-arabic": "5.3.1",
+    "@resvg/resvg-js": "2.6.2",
+    "astro": "7.4.14",
+    "marked": "18.4.1",
+    "satori": "0.64.3"
+  }
+}

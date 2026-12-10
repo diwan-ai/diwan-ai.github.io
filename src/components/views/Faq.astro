@@ -1,0 +1,37 @@
+---
+// FAQ page: short answer-first questions people ask AI tools. Marked up as FAQPage.
+import Base from '../../layouts/Base.astro';
+import Icon from '../Icon.astro';
+import FactBox from '../FactBox.astro';
+import { t, localePath } from '../../lib/i18n.js';
+import { faqPage, breadcrumbs } from '../../lib/seo.js';
+import { FAQ, FACT } from '../../lib/content.js';
+import { clip } from '../../lib/md.js';
+
+interface Props { lang: 'ar' | 'en' }
+const { lang } = Astro.props;
+const L = t(lang);
+const items = FAQ[lang];
+const path = '/faq/';
+const crumbs = [{ name: L.home, href: localePath(lang, '/') }, { name: L.faq, href: localePath(lang, path) }];
+const title = lang === 'ar' ? 'الأسئلة الشائعة عن ديوان' : 'Diwan: frequently asked questions';
+const more = lang === 'ar' ? 'المزيد' : 'More';
+---
+<Base lang={lang} path={path} title={title} description={clip(FACT[lang])} mdTwin={localePath(lang, '/faq.md')} jsonld={[faqPage(items), breadcrumbs(crumbs)]}>
+  <div class="wrap">
+    <header class="page-head">
+      <p class="eyebrow"><Icon name="list" size={16} /> {L.faq}</p>
+      <h1>{title}</h1>
+    </header>
+    <FactBox lang={lang} />
+    <div class="faq-list section">
+      {items.map((it, i) => (
+        <section class="faq-item reveal" id={`q${i + 1}`} aria-labelledby={`q${i + 1}-t`}>
+          <h2 id={`q${i + 1}-t`}>{it.q}</h2>
+          <p>{it.a}</p>
+          {(it.link || it.href) && <a class="link-arrow" href={it.href || localePath(lang, it.link)}>{more} <Icon name="arrow" size={18} /></a>}
+        </section>
+      ))}
+    </div>
+  </div>
+</Base>

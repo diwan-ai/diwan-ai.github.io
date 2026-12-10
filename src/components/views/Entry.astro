@@ -1,0 +1,136 @@
+---
+// One entry page. The first sentence is a full fact that stands alone, so AI answers can quote it.
+import Base from '../../layouts/Base.astro';
+import Icon from '../Icon.astro';
+import Badge from '../Badge.astro';
+import Crumbs from '../Crumbs.astro';
+import EntryCard from '../EntryCard.astro';
+import { getEntries } from '../../lib/data.js';
+import { t, localePath, absUrl, typeLabel, typeOne, regionLabel, editUrl, fmtDate } from '../../lib/i18n.js';
+import { entryLd, breadcrumbs } from '../../lib/seo.js';
+import { entryLead } from '../../lib/content.js';
+import { clip } from '../../lib/md.js';
+
+interface Props { lang: 'ar' | 'en'; e: any }
+const { lang, e } = Astro.props;
+const L = t(lang);
+const path = `/entry/${e.id}/`;
+const pageUrl = absUrl(localePath(lang, path));
+const lead = entryLead(e, lang);
+const crumbs = [
+  { name: L.home, href: localePath(lang, '/') },
+  { name: L.directory, href: localePath(lang, '/directory/') },
+  { name: typeLabel(e.type, lang), href: localePath(lang, `/type/${e.type}/`) },
+  { name: e.name, href: localePath(lang, path) },
+];
+const title = `${e.name}: ${typeOne(e.type, lang)}`;
+const description = clip(lang === 'ar'
+  ? `${e.summary.ar} ${typeOne(e.type, 'ar')} من نشر ${e.publisher}. ${e.official ? L.official : L.community}.`
+  : `${e.summary.en} ${typeOne(e.type, 'en')} by ${e.publisher}. ${e.official ? L.official : L.community}.`);
+const sep = lang === 'ar' ? '، ' : ', ';
+const related = (await getEntries()).filter((x) => x.type === e.type && x.id !== e.id).slice(0, 3);
+const enc = encodeURIComponent;
+const shareText = `${e.name}: ${e.summary[lang]}`;
+const share = [
+  { name: 'X', icon: 'x', href: `https://x.com/intent/post?url=${enc(pageUrl)}&text=${enc(shareText)}` },
+  { name: 'LinkedIn', icon: 'linkedin', href: `https://www.linkedin.com/sharing/share-offsite/?url=${enc(pageUrl)}` },
+  { name: 'WhatsApp', icon: 'whatsapp', href: `https://wa.me/?text=${enc(`${shareText} ${pageUrl}`)}` },
+];
+const strings = JSON.stringify({ copied: L.copied });
+---
+<Base
+  lang={lang}
+  path={path}
+  title={title}
+  description={description}
+  ogType="article"
+  ogImage={`/og/${lang}/${e.id}.png`}
+  ogImageAlt={`${e.name}: ${e.summary[lang]}`}
+  jsonld={[entryLd(e, lang), breadcrumbs(crumbs)]}
+>
+  <div class="wrap">
+    <div class="page-head">
+      <Crumbs items={crumbs} label={L.breadcrumbs} />
+      <div class="entry-head">
+        <span class="entry-icon"><Icon name={e.type} size={30} /></span>
+        <div>
+          <h1 dir="auto">{e.name}</h1>
+          <div class="card-meta">
+            <Badge official={e.official} lang={lang} />
+            <a class="badge badge-type" href={localePath(lang, `/type/${e.type}/`)}>{typeOne(e.type, lang)}</a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="entry-layout">
+      <article class="side-stack">
+        <div class="panel">
+          <p class="answer"><strong>{lead}</strong> {e.summary[lang]}</p>
+          <p class="muted" style="margin:0">{L.lastChecked}: <time datetime={e.last_checked}>{fmtDate(e.last_checked)}</time> · {L.source}: <a href={e.url} class="ltr">{e.url.replace(/^https:\/\//, '')}</a></p>
+        </div>
+
+        <section class="panel" aria-labelledby="facts-title">
+          <h2 id="facts-title" class="sr-only">{L.links}</h2>
+          <dl class="facts">
+            <div><dt><Icon name="users" size={18} />{L.publisher}</dt><dd>{e.publisher}</dd></div>
+            <div><dt><Icon name={e.type} size={18} />{L.type}</dt><dd><a href={localePath(lang, `/type/${e.type}/`)}>{typeLabel(e.type, lang)}</a></dd></div>
+            <div><dt><Icon name="check" size={18} />{L.status}</dt><dd>
+              <Badge official={e.official} lang={lang} />
+              {e.official && e.official_evidence && <> <a href={e.official_evidence}>{L.evidence}</a></>}
+            </dd></div>
+            <div><dt><Icon name="globe" size={18} />{L.regions}</dt><dd>{e.regions.map((r: string) => regionLabel(r, lang)).join(sep)}</dd></div>
+            {e.tags.length > 0 && <div><dt><Icon name="tag" size={18} />{L.tags}</dt><dd><ul class="chips">{e.tags.map((tg: string) => <li class="chip ltr">{tg}</li>)}</ul></dd></div>}
+            {e.license && <div><dt><Icon name="scale" size={18} />{L.license}</dt><dd class="ltr" style="text-align:start">{e.license}</dd></div>}
+            <div><dt><Icon name="link" size={18} />{L.website}</dt><dd><a href={e.url} class="ltr">{e.url.replace(/^https:\/\//, '')}</a></dd></div>
+            {e.repo && <div><dt><Icon name="github" size={18} />{L.repo}</dt><dd><a href={`https://github.com/${e.repo}`} class="ltr">{e.repo}</a></dd></div>}
+            <div><dt><Icon name="calendar" size={18} />{L.added}</dt><dd><time datetime={e.added}>{fmtDate(e.added)}</time></dd></div>
+            <div><dt><Icon name="calendar" size={18} />{L.lastChecked}</dt><dd><time datetime={e.last_checked}>{fmtDate(e.last_checked)}</time></dd></div>
+          </dl>
+        </section>
+      </article>
+
+      <aside class="side-stack">
+        <div class="panel">
+          <div class="btn-row" style="flex-direction:column">
+            <a class="btn btn-primary" href={e.url}>{L.website} <Icon name="external" size={18} /></a>
+            {e.repo && <a class="btn btn-ghost" href={`https://github.com/${e.repo}`}><Icon name="github" size={18} /> {L.repo}</a>}
+            <a class="btn btn-ghost" href={editUrl(e)}><Icon name="edit" size={18} /> {L.editOnGithub}</a>
+          </div>
+        </div>
+        <div class="panel">
+          <h2 style="font-size:1.05rem">{L.share}</h2>
+          <ul class="share">
+            {share.map((s) => <li><a href={s.href} rel="noopener" target="_blank" aria-label={`${L.share}: ${s.name}`}><Icon name={s.icon} size={18} /> {s.name}</a></li>)}
+            <li><a href={pageUrl} id="copy-link" data-url={pageUrl}><Icon name="copy" size={18} /> <span>{L.copyLink}</span></a></li>
+          </ul>
+          <p class="cite">{L.cite}: {e.name}. {L.siteName}, {fmtDate(e.last_checked)}. <span class="ltr">{pageUrl}</span></p>
+        </div>
+      </aside>
+    </div>
+
+    {related.length > 0 && (
+      <section class="section" aria-labelledby="related-title" style="padding-block-start:0">
+        <div class="section-head">
+          <h2 id="related-title">{typeLabel(e.type, lang)}</h2>
+          <a class="link-arrow" href={localePath(lang, `/type/${e.type}/`)}>{L.all} <Icon name="arrow" size={18} /></a>
+        </div>
+        <ul class="cards">{related.map((x) => <EntryCard e={x} lang={lang} showType={false} />)}</ul>
+      </section>
+    )}
+  </div>
+
+  <script is:inline define:vars={{ strings }}>
+    // Copy link: a plain link without JS; with JS it copies the URL.
+    (function () {
+      var a = document.getElementById('copy-link');
+      if (!a || !navigator.clipboard) return;
+      a.addEventListener('click', function (ev) {
+        ev.preventDefault();
+        navigator.clipboard.writeText(a.dataset.url).then(function () {
+          a.querySelector('span').textContent = JSON.parse(strings).copied;
+        });
+      });
+    })();
+  </script>
+</Base>

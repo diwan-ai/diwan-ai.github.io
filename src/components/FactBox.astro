@@ -1,0 +1,10 @@
+---
+// "About Diwan in one paragraph": the same definition on every page that shows it.
+import { FACT, FACT_TITLE } from '../lib/content.js';
+interface Props { lang: 'ar' | 'en'; class?: string }
+const { lang, class: cls = '' } = Astro.props;
+---
+<aside class={`fact-box ${cls}`.trim()} aria-labelledby="fact-title">
+  <h2 id="fact-title">{FACT_TITLE[lang]}</h2>
+  <p>{FACT[lang]}</p>
+</aside>

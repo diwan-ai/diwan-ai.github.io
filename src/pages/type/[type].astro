@@ -1,0 +1,10 @@
+---
+import Type from '../../components/views/Type.astro';
+import { getEntries } from '../../lib/data.js';
+import { countByType } from '../../lib/i18n.js';
+export async function getStaticPaths() {
+  return countByType(await getEntries()).map((t) => ({ params: { type: t.id } }));
+}
+const { type } = Astro.params;
+---
+<Type lang="ar" type={type} />

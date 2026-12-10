@@ -1,0 +1,131 @@
+// JSON-LD (structured data) builders. Search engines and AI tools read these.
+import { FACT } from './content.js';
+import { SITE, GITHUB, absUrl, localePath, typeOne, typeLabel, regionLabel, t } from './i18n.js';
+
+export const ORG_ID = `${SITE}/#organization`;
+export const SITE_ID = `${SITE}/#website`;
+
+export function organization(lang) {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Organization',
+    '@id': ORG_ID,
+    name: 'Diwan',
+    alternateName: 'ديوان',
+    url: absUrl(localePath(lang, '/')),
+    logo: absUrl('/img/logo.png'),
+    description: FACT[lang],
+    sameAs: [GITHUB],
+  };
+}
+
+export function website(lang) {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    '@id': SITE_ID,
+    name: 'Diwan',
+    alternateName: 'ديوان',
+    url: absUrl(localePath(lang, '/')),
+    inLanguage: ['ar', 'en'],
+    description: FACT[lang],
+    publisher: { '@id': ORG_ID },
+  };
+}
+
+export function faqPage(items) {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: items.map((it) => ({ '@type': 'Question', name: it.q, acceptedAnswer: { '@type': 'Answer', text: it.a } })),
+  };
+}
+
+export function breadcrumbs(items) {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: items.map((it, i) => ({ '@type': 'ListItem', position: i + 1, name: it.name, item: absUrl(it.href) })),
+  };
+}
+
+export function itemList(lang, name, entries) {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'ItemList',
+    name,
+    numberOfItems: entries.length,
+    itemListElement: entries.map((e, i) => ({
+      '@type': 'ListItem',
+      position: i + 1,
+      url: absUrl(localePath(lang, `/entry/${e.id}/`)),
+      name: e.name,
+    })),
+  };
+}
+
+// Which schema.org type fits each Diwan entry type.
+function schemaType(e) {
+  switch (e.type) {
+    case 'dataset':
+      return 'Dataset';
+    case 'package':
+    case 'skill':
+    case 'plugin':
+      return 'SoftwareSourceCode';
+    case 'mcp-server':
+    case 'api':
+      return e.repo ? 'SoftwareSourceCode' : 'SoftwareApplication';
+    case 'model':
+      return 'SoftwareApplication';
+    default:
+      return 'CreativeWork'; // benchmark, list
+  }
+}
+
+/** Structured data for one entry page. */
+export function entryLd(e, lang) {
+  const type = schemaType(e);
+  const url = absUrl(localePath(lang, `/entry/${e.id}/`));
+  const ld = {
+    '@context': 'https://schema.org',
+    '@type': type,
+    '@id': `${url}#item`,
+    name: e.name,
+    description: e.summary[lang],
+    url: e.url,
+    mainEntityOfPage: url,
+    inLanguage: lang,
+    keywords: [typeOne(e.type, 'en'), ...e.tags].join(', '),
+    genre: typeLabel(e.type, lang),
+    spatialCoverage: e.regions.map((r) => regionLabel(r, lang)),
+    publisher: { '@type': 'Organization', name: e.publisher },
+    dateCreated: e.added,
+    dateModified: e.last_checked,
+    isPartOf: { '@id': SITE_ID },
+  };
+  if (e.license) ld.license = e.license;
+  if (e.repo) {
+    if (type === 'SoftwareSourceCode') ld.codeRepository = `https://github.com/${e.repo}`;
+    else ld.sameAs = [`https://github.com/${e.repo}`];
+  }
+  if (type === 'SoftwareApplication') {
+    ld.applicationCategory = e.type === 'model' ? 'AI model' : 'DeveloperApplication';
+    ld.operatingSystem = 'Any';
+  }
+  if (type === 'Dataset') {
+    ld.creator = { '@type': 'Organization', name: e.publisher };
+    ld.isAccessibleForFree = true;
+  }
+  ld.additionalProperty = {
+    '@type': 'PropertyValue',
+    name: 'status',
+    value: e.official ? t('en').official : t('en').community,
+  };
+  return ld;
+}
+
+/** Safe JSON for a <script type="application/ld+json"> tag. */
+export function ldJson(obj) {
+  return JSON.stringify(obj).replace(/</g, '\\u003c');
+}

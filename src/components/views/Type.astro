@@ -1,0 +1,54 @@
+---
+// One type page: all entries of that type. This is also the no-JS filter for the directory.
+import Base from '../../layouts/Base.astro';
+import Icon from '../Icon.astro';
+import Crumbs from '../Crumbs.astro';
+import EntryCard from '../EntryCard.astro';
+import { getEntries } from '../../lib/data.js';
+import { t, localePath, typeLabel, countByType } from '../../lib/i18n.js';
+import { itemList, breadcrumbs } from '../../lib/seo.js';
+import { clip } from '../../lib/md.js';
+
+interface Props { lang: 'ar' | 'en'; type: string }
+const { lang, type } = Astro.props;
+const L = t(lang);
+const all = await getEntries();
+const items = all.filter((e) => e.type === type);
+const label = typeLabel(type, lang);
+const official = items.filter((e) => e.official).length;
+const path = `/type/${type}/`;
+const crumbs = [
+  { name: L.home, href: localePath(lang, '/') },
+  { name: L.directory, href: localePath(lang, '/directory/') },
+  { name: label, href: localePath(lang, path) },
+];
+const answer = lang === 'ar'
+  ? `${label} في دليل ديوان، السجلّ المفتوح للذكاء الاصطناعي بالعربية وفي منطقة الشرق الأوسط وشمال أفريقيا. عدد المُدخَلات: ${items.length}، منها ${official} رسمية.`
+  : `${label} in Diwan, the open record of Arabic and MENA AI. Entries: ${items.length}, of which ${official} are official.`;
+const names = items.slice(0, 4).map((e) => e.name).join(', ');
+const description = clip(`${answer} ${names}.`);
+const title = lang === 'ar' ? `${label} للعربية والمنطقة` : `Arabic and MENA ${label.toLowerCase().replace('mcp', 'MCP').replace('apis', 'APIs')}`;
+---
+<Base lang={lang} path={path} title={title} description={description} jsonld={[itemList(lang, label, items), breadcrumbs(crumbs)]}>
+  <div class="wrap">
+    <header class="page-head">
+      <Crumbs items={crumbs} label={L.breadcrumbs} />
+      <div class="entry-head">
+        <span class="entry-icon"><Icon name={type} size={30} /></span>
+        <div><h1>{label}</h1></div>
+      </div>
+      <p class="answer">{answer}</p>
+    </header>
+    <nav aria-label={L.byType}>
+      <ul class="type-nav">
+        {countByType(all).map((g) => (
+          <li><a href={localePath(lang, `/type/${g.id}/`)} aria-current={g.id === type ? 'page' : undefined}><Icon name={g.id} size={18} /> {g[lang]} <span class="count">{g.count}</span></a></li>
+        ))}
+      </ul>
+    </nav>
+    <ul class="cards">
+      {items.map((e) => <EntryCard e={e} lang={lang} showType={false} />)}
+    </ul>
+    <p style="margin-block-start:2rem"><a class="link-arrow" href={localePath(lang, '/directory/')}>{L.browseAll} <Icon name="arrow" size={18} /></a></p>
+  </div>
+</Base>

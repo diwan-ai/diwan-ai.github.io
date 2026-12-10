@@ -1,0 +1,96 @@
+---
+// The Agent-Ready Index page: what it is, the method, and the scores when a scan exists.
+// No scan yet = a clear notice. We never invent scores.
+import Base from '../../layouts/Base.astro';
+import Icon from '../Icon.astro';
+import { getText, getLatestScan, getTargets, REPO_BLOB } from '../../lib/data.js';
+import { cleanDoc, sections, render, plain, clip } from '../../lib/md.js';
+import { t, localePath, regionLabel } from '../../lib/i18n.js';
+import { breadcrumbs } from '../../lib/seo.js';
+
+interface Props { lang: 'ar' | 'en' }
+const { lang } = Astro.props;
+const L = t(lang);
+const readme = cleanDoc(await getText('ari', lang), REPO_BLOB.ari);
+const rs = sections(readme.body);
+const method = cleanDoc(await getText('method', lang), REPO_BLOB.ari);
+const scan = await getLatestScan();
+const targets = scan ? [] : await getTargets();
+// Show the README sections except "Status": the status is shown from real data below.
+const shown = rs.list.slice(0, 3);
+const path = '/agent-ready-index/';
+const crumbs = [{ name: L.home, href: localePath(lang, '/') }, { name: L.index, href: localePath(lang, path) }];
+const description = clip(plain(rs.intro));
+const ghUrl = `https://github.com/diwan-ai/agent-ready-index/blob/main/${lang === 'ar' ? 'README.md' : 'README.en.md'}`;
+const ld: any[] = [breadcrumbs(crumbs), {
+  '@context': 'https://schema.org',
+  '@type': 'Dataset',
+  name: lang === 'ar' ? 'مؤشر الجاهزية للوكلاء' : 'Agent-Ready Index',
+  description: plain(rs.intro),
+  url: new URL(localePath(lang, path), 'https://diwan-ai.github.io').href,
+  license: 'https://creativecommons.org/publicdomain/zero/1.0/',
+  creator: { '@id': 'https://diwan-ai.github.io/#organization' },
+  isAccessibleForFree: true,
+  spatialCoverage: 'MENA',
+  measurementTechnique: method.title,
+}];
+---
+<Base lang={lang} path={path} title={readme.title} description={description} mdTwin={localePath(lang, '/agent-ready-index.md')} jsonld={ld}>
+  <div class="wrap">
+    <header class="page-head">
+      <p class="eyebrow"><Icon name="benchmark" size={16} /> {L.index}</p>
+      <h1>{readme.title}</h1>
+      <p class="answer">{plain(rs.intro)}</p>
+    </header>
+
+    <section class="section" aria-labelledby="scores-title" style="padding-block-start:0.5rem">
+      <h2 id="scores-title">{L.scores}</h2>
+      {scan ? (
+        <>
+          <p class="muted">{L.scanOf}: <span class="ltr">{scan.month}</span></p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>{L.org}</th><th>{L.sector}</th><th>{L.country}</th><th>{L.score}</th><th>{L.grade}</th></tr></thead>
+              <tbody>
+                {scan.results.map((r) => (
+                  <tr>
+                    <td data-label={L.org}>{r.website ? <a href={r.website}>{r.name}</a> : r.name}</td>
+                    <td data-label={L.sector}>{r.sector}</td>
+                    <td data-label={L.country}>{regionLabel(r.country, lang)}</td>
+                    <td data-label={L.score}><span class={`score-pill g-${r.grade}`}>{r.score}</span>{r.evidence && <> <a href={r.evidence}>{L.evidence.split(' ')[0]}</a></>}</td>
+                    <td data-label={L.grade}>{L.grades[r.grade]}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      ) : (
+        <>
+          <p class="notice"><Icon name="calendar" size={22} /> <span>{L.scanComing}</span></p>
+          {targets.length > 0 && (
+            <>
+              <h3 style="margin-block-start:1.5rem">{L.targets}</h3>
+              <ul class="chips">
+                {targets.map((tg) => <li class="chip" dir="auto">{tg.name} · {regionLabel(tg.country, lang)}</li>)}
+              </ul>
+            </>
+          )}
+        </>
+      )}
+    </section>
+
+    {shown.map((s) => (
+      <section class="section prose" style="padding-block:1rem">
+        <h2>{s.title}</h2>
+        <div set:html={render(s.body)} />
+      </section>
+    ))}
+
+    <section class="section" aria-labelledby="method-title">
+      <h2 id="method-title">{method.title}</h2>
+      <div class="prose" style="max-width:none" set:html={render(method.body.replace(/^##\s/gm, '### '))} />
+      <p><a class="link-arrow" href={ghUrl}><Icon name="github" size={18} /> {L.readOnGithub}</a></p>
+    </section>
+  </div>
+</Base>

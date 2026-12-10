@@ -1,0 +1,12 @@
+---
+// 404 page, in both languages on one page (GitHub Pages serves one 404 file).
+import Base from '../layouts/Base.astro';
+import Icon from '../components/Icon.astro';
+---
+<Base lang="ar" path="/404/" title="الصفحة غير موجودة" description="الصفحة غير موجودة. Page not found." noindex>
+  <div class="wrap page-head">
+    <h1>الصفحة غير موجودة</h1>
+    <p><a class="link-arrow" href="/">العودة إلى الرئيسية <Icon name="arrow" size={18} /></a></p>
+    <p lang="en" dir="ltr"><strong>Page not found.</strong> <a href="/en/">Back to the English home page</a></p>
+  </div>
+</Base>

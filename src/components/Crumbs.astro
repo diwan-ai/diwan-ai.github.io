@@ -1,0 +1,12 @@
+---
+// Visible breadcrumbs. The "/" separator reads fine in both directions.
+interface Props { items: { name: string; href: string }[]; label: string }
+const { items, label } = Astro.props;
+---
+<nav class="crumbs" aria-label={label}>
+  <ol>
+    {items.map((it, i) => (
+      <li>{i < items.length - 1 ? <a href={it.href}>{it.name}</a> : <span aria-current="page">{it.name}</span>}</li>
+    ))}
+  </ol>
+</nav>

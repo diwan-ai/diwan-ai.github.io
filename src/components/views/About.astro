@@ -1,0 +1,50 @@
+---
+// About and contribute page: the diwan README and the full contributing guide.
+import Base from '../../layouts/Base.astro';
+import Icon from '../Icon.astro';
+import FactBox from '../FactBox.astro';
+import { getText, REPO_BLOB } from '../../lib/data.js';
+import { cleanDoc, sections, render, clip } from '../../lib/md.js';
+import { t, localePath, REPO } from '../../lib/i18n.js';
+import { breadcrumbs } from '../../lib/seo.js';
+import { FACT } from '../../lib/content.js';
+
+interface Props { lang: 'ar' | 'en' }
+const { lang } = Astro.props;
+const L = t(lang);
+const readme = cleanDoc(await getText('readme', lang), REPO_BLOB.diwan);
+const rs = sections(readme.body);
+const contributing = cleanDoc(await getText('contributing', lang), REPO_BLOB.diwan);
+// Keep: why, what makes it different, licence. "Browse" and "Add a resource" are covered by the site and the guide.
+const keep = rs.list.filter((_, i) => i !== 2 && i !== 3);
+const path = '/about/';
+const crumbs = [{ name: L.home, href: localePath(lang, '/') }, { name: L.about, href: localePath(lang, path) }];
+const title = lang === 'ar' ? 'عن ديوان وكيف تساهم' : 'About Diwan and how to contribute';
+const contributeUrl = `${REPO}/blob/main/${lang === 'ar' ? 'CONTRIBUTING.md' : 'CONTRIBUTING.en.md'}`;
+const ld = { '@context': 'https://schema.org', '@type': 'AboutPage', name: title, inLanguage: lang, about: { '@id': 'https://diwan-ai.github.io/#organization' } };
+---
+<Base lang={lang} path={path} title={title} description={clip(FACT[lang])} mdTwin={localePath(lang, '/about.md')} jsonld={[ld, breadcrumbs(crumbs)]}>
+  <div class="wrap">
+    <header class="page-head">
+      <p class="eyebrow"><Icon name="users" size={16} /> {L.about}</p>
+      <h1>{title}</h1>
+      <p class="answer">{rs.intro}</p>
+    </header>
+    <FactBox lang={lang} />
+    {keep.map((s) => (
+      <section class="section prose" style="padding-block:1.5rem 0">
+        <h2>{s.title}</h2>
+        <div set:html={render(s.body)} />
+      </section>
+    ))}
+    <section class="section prose" id="contribute" aria-labelledby="contrib-title">
+      <h2 id="contrib-title">{contributing.title}</h2>
+      <div set:html={render(contributing.body.replace(/^##\s/gm, '### '))} />
+      <div class="btn-row">
+        <a class="btn btn-primary" href={contributeUrl}><Icon name="github" size={18} /> {L.contributeGuide}</a>
+        <a class="btn btn-ghost" href={localePath(lang, '/governance/')}>{L.governance}</a>
+        <a class="btn btn-ghost" href={localePath(lang, '/faq/')}>{L.faq}</a>
+      </div>
+    </section>
+  </div>
+</Base>

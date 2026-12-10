@@ -1,0 +1,154 @@
+---
+// Home page (both languages). Texts come from the manifesto and the diwan README.
+import Base from '../../layouts/Base.astro';
+import Icon from '../Icon.astro';
+import FactBox from '../FactBox.astro';
+import { getEntries, getText, REPO_BLOB } from '../../lib/data.js';
+import { cleanDoc, sections, paragraphs, boldList, inline, plain, clip } from '../../lib/md.js';
+import { t, localePath, countByType, REPO, GITHUB } from '../../lib/i18n.js';
+import { FACT } from '../../lib/content.js';
+
+interface Props { lang: 'ar' | 'en' }
+const { lang } = Astro.props;
+const L = t(lang);
+const entries = await getEntries();
+const manifesto = cleanDoc(await getText('manifesto', lang), REPO_BLOB.org);
+const ms = sections(manifesto.body);
+const introParas = paragraphs(ms.intro);
+const readme = cleanDoc(await getText('readme', lang), REPO_BLOB.diwan);
+const rs = sections(readme.body);
+const believe = ms.list[0];
+const build = ms.list[1];
+const firstStep = ms.list[2];
+const pillars = boldList(build?.body || '');
+const pillarLinks = [localePath(lang, '/directory/'), localePath(lang, '/agent-ready-index/'), GITHUB];
+const different = rs.list[1];
+const diffItems = boldList(different?.body || '');
+const byType = countByType(entries);
+const officialCount = entries.filter((e) => e.official).length;
+const contributeUrl = `${REPO}/blob/main/${lang === 'ar' ? 'CONTRIBUTING.md' : 'CONTRIBUTING.en.md'}`;
+const description = clip(FACT[lang]);
+---
+<Base lang={lang} path="/" title={manifesto.title} description={description} mdTwin={localePath(lang, '/about.md')}>
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="wrap hero-grid">
+      <div>
+        <p class="eyebrow"><Icon name="star" size={16} /> {L.tagline}</p>
+        <h1 id="hero-title">{manifesto.title}</h1>
+        <p>{introParas[0]}</p>
+        <div class="btn-row">
+          <a class="btn btn-gold" href={localePath(lang, '/directory/')}>{L.browseAll} <Icon name="arrow" size={18} /></a>
+          <a class="btn btn-ghost" href={localePath(lang, '/about/')}>{L.startContributing}</a>
+        </div>
+      </div>
+      <div class="hero-visual">
+        <img
+          src="/img/banner-pattern-720.jpg"
+          srcset="/img/banner-pattern-720.jpg 720w, /img/banner-pattern.jpg 1280w"
+          sizes="(min-width: 900px) 34rem, 100vw"
+          width="1280"
+          height="640"
+          alt={L.imageAlt}
+          fetchpriority="high"
+          decoding="async"
+        />
+        <svg class="hero-nodes" viewBox="0 0 200 100" preserveAspectRatio="none" aria-hidden="true">
+          <circle cx="38" cy="30" r="1.6" />
+          <circle cx="92" cy="18" r="1.3" />
+          <circle cx="150" cy="40" r="1.8" />
+          <circle cx="120" cy="74" r="1.4" />
+          <circle cx="60" cy="70" r="1.2" />
+        </svg>
+      </div>
+    </div>
+  </section>
+
+  <div class="wrap">
+    <FactBox lang={lang} class="home-fact" />
+  </div>
+
+  <section class="section wrap" aria-labelledby="what-title">
+    <p class="eyebrow">{L.whatIs}</p>
+    <h2 id="what-title">{rs.list[0]?.title}</h2>
+    <div class="prose">
+      <p>{introParas[2] || introParas.at(-1)}</p>
+      <p class="muted">{plain(rs.list[0]?.body || '')}</p>
+      {diffItems.length > 0 && (
+        <ul>
+          {diffItems.map((d) => <li><strong>{d.title}.</strong> <span set:html={inline(d.text)} /></li>)}
+        </ul>
+      )}
+    </div>
+  </section>
+
+  <section class="section wrap" aria-labelledby="stats-title">
+    <div class="section-head">
+      <h2 id="stats-title">{L.byType}</h2>
+      <a class="link-arrow" href={localePath(lang, '/directory/')}>{L.browseAll} <Icon name="arrow" size={18} /></a>
+    </div>
+    <div class="stats">
+      <a class="stat stat-hero reveal" href={localePath(lang, '/directory/')}>
+        <span class="stat-icon"><Icon name="list" size={22} /></span>
+        <span class="stat-num">{entries.length}</span>
+        <span class="stat-label">{L.entriesCount}</span>
+      </a>
+      <a class="stat reveal" href={localePath(lang, '/directory/')}>
+        <span class="stat-icon"><Icon name="check" size={22} /></span>
+        <span class="stat-num">{officialCount}</span>
+        <span class="stat-label">{L.officialCount}</span>
+      </a>
+      {byType.map((ty) => (
+        <a class="stat reveal" href={localePath(lang, `/type/${ty.id}/`)}>
+          <span class="stat-icon"><Icon name={ty.id} size={22} /></span>
+          <span class="stat-num">{ty.count}</span>
+          <span class="stat-label">{ty[lang]}</span>
+        </a>
+      ))}
+    </div>
+  </section>
+
+  {pillars.length > 0 && (
+    <section class="section wrap" aria-labelledby="build-title">
+      <p class="eyebrow">{L.whatWeBuild}</p>
+      <h2 id="build-title">{build.title}</h2>
+      <div class="pillars">
+        {pillars.map((p, i) => (
+          <article class="pillar reveal">
+            <span class="pillar-num">{i + 1}</span>
+            <h3>{p.title}</h3>
+            <p>{p.text}</p>
+            <a class="link-arrow" href={pillarLinks[i] || GITHUB}>{i === 0 ? L.directory : i === 1 ? L.index : 'GitHub'} <Icon name="arrow" size={18} /></a>
+          </article>
+        ))}
+      </div>
+    </section>
+  )}
+
+  {believe && (
+    <section class="section wrap" aria-labelledby="believe-title">
+      <h2 id="believe-title">{believe.title}</h2>
+      <ol class="prose">
+        {boldList(believe.body).map((b) => <li><strong>{b.title}</strong> {b.text}</li>)}
+      </ol>
+      <a class="link-arrow" href={localePath(lang, '/manifesto/')}>{L.manifesto} <Icon name="arrow" size={18} /></a>
+    </section>
+  )}
+
+  {firstStep && (
+    <section class="section wrap" aria-labelledby="cta-title">
+      <div class="cta reveal">
+        <div class="cta-body">
+          <h2 id="cta-title">{firstStep.title}</h2>
+          <p>{paragraphs(firstStep.body)[0]}</p>
+          <div class="btn-row">
+            <a class="btn btn-gold" href={contributeUrl}><Icon name="github" size={18} /> {L.contributeGuide}</a>
+            <a class="btn btn-ghost" style="border-color:#cfe7de;color:#fff" href={localePath(lang, '/about/')}>{L.about}</a>
+          </div>
+        </div>
+        <div class="cta-img">
+          <img src="/img/banner-majlis-720.jpg" width="720" height="360" alt={L.majlisAlt} loading="lazy" decoding="async" />
+        </div>
+      </div>
+    </section>
+  )}
+</Base>

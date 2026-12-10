@@ -1,0 +1,11 @@
+---
+// Official / community badge, with an icon so color is not the only signal.
+import Icon from './Icon.astro';
+import { t } from '../lib/i18n.js';
+interface Props { official: boolean; lang: 'ar' | 'en' }
+const { official, lang } = Astro.props;
+const L = t(lang);
+---
+{official
+  ? <span class="badge badge-official"><Icon name="check" size={15} />{L.official}</span>
+  : <span class="badge badge-community"><Icon name="users" size={15} />{L.community}</span>}

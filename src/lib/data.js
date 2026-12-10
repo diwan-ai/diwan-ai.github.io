@@ -1,0 +1,147 @@
+// All the data the site needs, read once at build time.
+//
+// Rule: read the local sibling repos first (../diwan, ../agent-ready-index, ../.github).
+// If a file is not there (for example in CI), fetch it from GitHub.
+// Set DIWAN_REMOTE=1 to always use GitHub.
+import { readFile, readdir } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+
+const ROOT = join(process.cwd(), '..');
+const FORCE_REMOTE = process.env.DIWAN_REMOTE === '1';
+const RAW = 'https://raw.githubusercontent.com/diwan-ai';
+
+// One place for every source: local path (from the parent folder) and remote URL.
+const SOURCES = {
+  index: ['diwan/index.json', `${RAW}/diwan/main/index.json`],
+  manifesto_ar: ['.github/profile/MANIFESTO.ar.md', `${RAW}/.github/main/profile/MANIFESTO.ar.md`],
+  manifesto_en: ['.github/profile/MANIFESTO.en.md', `${RAW}/.github/main/profile/MANIFESTO.en.md`],
+  governance_ar: ['.github/GOVERNANCE.md', `${RAW}/.github/main/GOVERNANCE.md`],
+  governance_en: ['.github/GOVERNANCE.en.md', `${RAW}/.github/main/GOVERNANCE.en.md`],
+  readme_ar: ['diwan/README.md', `${RAW}/diwan/main/README.md`],
+  readme_en: ['diwan/README.en.md', `${RAW}/diwan/main/README.en.md`],
+  contributing_ar: ['diwan/CONTRIBUTING.md', `${RAW}/diwan/main/CONTRIBUTING.md`],
+  contributing_en: ['diwan/CONTRIBUTING.en.md', `${RAW}/diwan/main/CONTRIBUTING.en.md`],
+  ari_ar: ['agent-ready-index/README.md', `${RAW}/agent-ready-index/main/README.md`],
+  ari_en: ['agent-ready-index/README.en.md', `${RAW}/agent-ready-index/main/README.en.md`],
+  method_ar: ['agent-ready-index/METHOD.md', `${RAW}/agent-ready-index/main/METHOD.md`],
+  method_en: ['agent-ready-index/METHOD.en.md', `${RAW}/agent-ready-index/main/METHOD.en.md`],
+  targets: ['agent-ready-index/data/targets.yaml', `${RAW}/agent-ready-index/main/data/targets.yaml`],
+};
+
+// GitHub folder of each repo, used to fix relative links in the markdown texts.
+export const REPO_BLOB = {
+  diwan: 'https://github.com/diwan-ai/diwan/blob/main/',
+  ari: 'https://github.com/diwan-ai/agent-ready-index/blob/main/',
+  org: 'https://github.com/diwan-ai/.github/blob/main/',
+};
+
+const cache = new Map();
+
+async function fetchText(url) {
+  const res = await fetch(url, { headers: { 'User-Agent': 'diwan-website-build' } });
+  if (!res.ok) throw new Error(`Fetch failed ${res.status}: ${url}`);
+  return res.text();
+}
+
+/** Read one source as text: local file first, else GitHub. */
+export function getSource(key) {
+  if (!cache.has(key)) {
+    const [local, remote] = SOURCES[key];
+    const path = join(ROOT, local);
+    const p = !FORCE_REMOTE && existsSync(path) ? readFile(path, 'utf8') : fetchText(remote);
+    cache.set(key, p);
+  }
+  return cache.get(key);
+}
+
+/** The full directory file ({ count, entries }), as published by the diwan repo. */
+export async function getIndex() {
+  return JSON.parse(await getSource('index'));
+}
+
+/** All directory entries, sorted by type then name. */
+export async function getEntries() {
+  const { entries } = await getIndex();
+  return [...entries].sort((a, b) => a.type.localeCompare(b.type) || a.name.localeCompare(b.name));
+}
+
+/** A markdown text, e.g. getText('manifesto', 'ar'). */
+export function getText(name, lang) {
+  return getSource(`${name}_${lang}`);
+}
+
+// ---------- Agent-Ready Index scans ----------
+
+const SCAN_DIR_LOCAL = join(ROOT, 'agent-ready-index/data/scans');
+const SCAN_API = 'https://api.github.com/repos/diwan-ai/agent-ready-index/contents/data/scans';
+
+/** Grade from the score, using the bands in METHOD.md. */
+export function gradeOf(score) {
+  if (score >= 80) return 'ready';
+  if (score >= 50) return 'way';
+  if (score >= 20) return 'early';
+  return 'notyet';
+}
+
+function normaliseScan(raw, file) {
+  const rows = Array.isArray(raw) ? raw : raw.results || raw.organisations || raw.organizations || raw.scores || [];
+  const results = rows
+    .map((r) => {
+      const score = Number(r.score ?? r.total ?? r.points);
+      return {
+        name: r.name || r.organisation || r.organization || r.org,
+        sector: r.sector || '',
+        country: r.country || '',
+        website: r.website || r.url || '',
+        score,
+        grade: gradeOf(score),
+        evidence: r.evidence || r.evidence_url || '',
+      };
+    })
+    .filter((r) => r.name && Number.isFinite(r.score))
+    .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+  return { month: raw.month || file.replace(/\.json$/, ''), file, results };
+}
+
+let scanPromise;
+/** The latest scan, or null when no scan exists yet. Never invents scores. */
+export function getLatestScan() {
+  scanPromise ??= (async () => {
+    try {
+      if (!FORCE_REMOTE && existsSync(SCAN_DIR_LOCAL)) {
+        const files = (await readdir(SCAN_DIR_LOCAL)).filter((f) => f.endsWith('.json')).sort();
+        if (!files.length) return null;
+        const file = files.at(-1);
+        return normaliseScan(JSON.parse(await readFile(join(SCAN_DIR_LOCAL, file), 'utf8')), file);
+      }
+      if (!FORCE_REMOTE && existsSync(join(ROOT, 'agent-ready-index'))) return null; // local repo, no scans yet
+      const res = await fetch(SCAN_API, { headers: { 'User-Agent': 'diwan-website-build' } });
+      if (!res.ok) return null; // 404 = no scans folder yet
+      const list = (await res.json()).filter((f) => f.name.endsWith('.json')).sort((a, b) => a.name.localeCompare(b.name));
+      if (!list.length) return null;
+      const last = list.at(-1);
+      return normaliseScan(JSON.parse(await fetchText(last.download_url)), last.name);
+    } catch (err) {
+      console.warn(`[data] No scan loaded: ${err.message}`);
+      return null;
+    }
+  })();
+  return scanPromise;
+}
+
+/** Organisations planned for the first scan (data/targets.yaml). Names only, no scores. */
+export async function getTargets() {
+  try {
+    const text = await getSource('targets');
+    return text
+      .split('\n')
+      .map((l) => l.match(/^-\s*\{(.*)\}\s*$/))
+      .filter(Boolean)
+      .map(([, body]) => Object.fromEntries(body.split(',').map((kv) => kv.split(':').map((x) => x.trim()))))
+      .filter((r) => r.name);
+  } catch (err) {
+    console.warn(`[data] No targets loaded: ${err.message}`);
+    return [];
+  }
+}
