@@ -5,6 +5,8 @@ import Base from '../../layouts/Base.astro';
 import Icon from '../Icon.astro';
 import Crumbs from '../Crumbs.astro';
 import EntryCard from '../EntryCard.astro';
+import UpdateCard from '../UpdateCard.astro';
+import { getFeed } from '../../lib/updates.js';
 import { getCatalog, sectorIndustry } from '../../lib/catalog.js';
 import CoLogo from '../CoLogo.astro';
 import { getCompanyLogo } from '../../lib/logos.js';
@@ -51,6 +53,7 @@ const ind = sectorIndustry(cat, c.sector);
 const sector = ind ? ind[lang] : '';
 const sectorLink = ind && ind.count > 0 ? localePath(lang, `/industry/${ind.id}/`) : '';
 const suggestUrl = `${REPO}/issues/new?title=${encodeURIComponent(`${lang === 'ar' ? 'اقتراح مورد' : 'Suggest a resource'}: ${c.name.en}`)}`;
+const updates = (await getFeed()).forCompany(c.id, 3);
 const note = scan ? (lang === 'ar' ? scan.note_ar || scan.note : scan.note) : '';
 ---
 <Base lang={lang} path={path} title={title} description={description} jsonld={ld}>
@@ -105,6 +108,16 @@ const note = scan ? (lang === 'ar' ? scan.note_ar || scan.note : scan.note) : ''
         <p class="notice"><Icon name="calendar" size={22} /> <span>{L.noScan}</span></p>
       )}
     </section>
+
+    {updates.length > 0 && (
+      <section class="section" aria-labelledby="co-updates" style="padding-block-start:0.5rem">
+        <div class="section-head">
+          <h2 id="co-updates">{L.companyUpdates}</h2>
+          <a class="link-arrow" href={localePath(lang, '/updates/')}>{L.allUpdates} <Icon name="arrow" size={18} /></a>
+        </div>
+        <ul class="cards">{updates.map((r) => <UpdateCard row={r} lang={lang} />)}</ul>
+      </section>
+    )}
 
     <section aria-labelledby="co-entries">
       <h2 id="co-entries">{L.companyEntries}{c.entries.length > 0 && <> <span class="count">{c.entries.length}</span></>}</h2>

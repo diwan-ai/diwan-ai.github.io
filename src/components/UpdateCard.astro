@@ -1,0 +1,60 @@
+---
+// One item of the updates feed as a card: kind badge, date, title, one line, company logo, source and «report» links.
+// Kinds: release, company-update, event (upcoming or past) and directory (a digest of new entries on one day).
+// data-kind feeds the filter chips on /updates/.
+import Icon from './Icon.astro';
+import CoLogo from './CoLogo.astro';
+import { t, localePath } from '../lib/i18n.js';
+import { getFeed, txt, reportUrl, kindLabel, itemPath, eventPlace, eventDates, eventKind, isUpcoming, digestTitle } from '../lib/updates.js';
+interface Props { row: { kind: string; date: string; item: any }; lang: 'ar' | 'en'; headingLevel?: 'h2' | 'h3' | 'h4' }
+const { row, lang, headingLevel = 'h3' } = Astro.props;
+const L = t(lang);
+const feed = await getFeed();
+const it = row.item;
+const isEvent = row.kind === 'event';
+const isDigest = row.kind === 'directory';
+const upcoming = isEvent && isUpcoming(it);
+const dataKind = isEvent ? (upcoming ? 'event-upcoming' : 'event-past') : row.kind;
+const title = isDigest ? { text: digestTitle(it.entries.length, lang), en: false } : txt(it, 'title', lang);
+const line = isDigest ? null : txt(it, 'summary', lang);
+const href = localePath(lang, itemPath(row));
+const company = isDigest ? null : feed.companyOf(it);
+const community = isEvent ? feed.communityOf(it) : null;
+const icon = isEvent ? 'calendar' : isDigest ? 'list' : row.kind === 'release' ? 'package' : 'building';
+const sourceUrl = isDigest ? '' : it.url;
+const shown = isDigest ? it.entries.slice(0, 4) : [];
+const H = headingLevel;
+---
+<li class="entry-item upd-item" data-kind={dataKind}>
+  <article class={`card upd-card upd-${dataKind}`}>
+    <div class="upd-meta">
+      <span class={`upd-kind k-${dataKind}`}><Icon name={icon} size={15} />{kindLabel(row.kind, lang)}</span>
+      {isEvent
+        ? <time datetime={it.starts}>{eventDates(it)}</time>
+        : <time datetime={row.date}>{row.date}</time>}
+      {isEvent && !upcoming && <span class="chip">{L.ended}</span>}
+      {(title.en || line?.en) && <span class="chip chip-en">{L.inEnglish}</span>}
+    </div>
+    <H class="upd-title"><a href={href} lang={title.en ? 'en' : undefined} dir="auto">{title.text}</a></H>
+    {isEvent && <p class="upd-place"><Icon name="globe" size={15} /> {eventKind(it.kind, lang)} · {eventPlace(it, lang)}</p>}
+    {line && <p class="card-text" lang={line.en ? 'en' : undefined} dir="auto">{line.text}</p>}
+    {isDigest && (
+      <p class="card-text">
+        {shown.map((e: any, i: number) => <>{i > 0 && (lang === 'ar' ? '، ' : ', ')}<a class="over" href={localePath(lang, `/entry/${e.id}/`)} dir="auto">{e.name}</a></>)}
+        {it.entries.length > shown.length && <>{lang === 'ar' ? ' و' : ' and '}{it.entries.length - shown.length} {lang === 'ar' ? 'غيرها' : 'more'}</>}
+      </p>
+    )}
+    <div class="card-foot upd-foot">
+      {company
+        ? <a class="over upd-co" href={localePath(lang, `/company/${company.id}/`)}><CoLogo c={company} lang={lang} size={24} /><bdi>{company.name[lang]}</bdi></a>
+        : community
+          ? <a class="over upd-co" href={`${localePath(lang, '/communities/')}#c-${community.id}`}><Icon name="users" size={18} /><bdi>{txt(community, 'name', lang).text}</bdi></a>
+          : <span></span>}
+      <span class="upd-links">
+        {sourceUrl && <a class="over" href={sourceUrl} rel="noopener">{L.sourceOf}</a>}
+        {!isDigest && <a class="over upd-report" href={reportUrl(it.id)} rel="noopener">{L.report}</a>}
+        {isDigest && <a class="over" href={localePath(lang, '/directory/')}>{L.browseAll}</a>}
+      </span>
+    </div>
+  </article>
+</li>

@@ -1,0 +1,10 @@
+---
+import EventPage from '../../components/views/EventPage.astro';
+import { getFeed } from '../../lib/updates.js';
+// One page per event (upcoming and past).
+export async function getStaticPaths() {
+  return (await getFeed()).events.map((e) => ({ params: { id: e.id } }));
+}
+const { id } = Astro.params;
+---
+<EventPage lang="ar" id={id} />

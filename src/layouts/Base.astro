@@ -44,6 +44,7 @@ const nav = [
   { key: 'directory', href: '/directory/', under: ['/directory/', '/for/', '/entry/', '/type/', '/works-with/'] },
   { key: 'industries', href: '/industry/', under: ['/industry/', '/task/'] },
   { key: 'companies', href: '/company/', under: ['/company/'] },
+  { key: 'updates', href: '/updates/', under: ['/updates/', '/events/', '/communities/'] },
   { key: 'navIndex', href: '/agent-ready-index/', under: ['/agent-ready-index/'] },
   { key: 'about', href: '/about/', under: ['/about/', '/manifesto/', '/governance/', '/faq/'] },
 ];
@@ -69,6 +70,7 @@ const contributeHref = localePath(lang, '/about/#contribute');
     <link rel="alternate" type="text/plain" href="/llms.txt" title="llms.txt" />
     <link rel="alternate" type="application/json" href="/index.json" title="Diwan directory (JSON)" />
     {mdTwin && <link rel="alternate" type="text/markdown" href={mdTwin} title="Markdown" />}
+    <link rel="alternate" type="application/rss+xml" href={localePath(lang, '/updates.xml')} title={`${L.siteName}: ${L.updates} (RSS)`} />
     <link rel="sitemap" href="/sitemap-index.xml" />
 
     <meta property="og:site_name" content={L.siteName} />
@@ -146,6 +148,9 @@ const contributeHref = localePath(lang, '/about/#contribute');
             <li><a href={localePath(lang, '/directory/')}>{L.directory}</a></li>
             <li><a href={localePath(lang, '/industry/')}>{L.industries}</a></li>
             <li><a href={localePath(lang, '/company/')}>{L.companies}</a></li>
+            <li><a href={localePath(lang, '/updates/')}>{L.updates}</a></li>
+            <li><a href={localePath(lang, '/events/')}>{L.events}</a></li>
+            <li><a href={localePath(lang, '/communities/')}>{L.communities}</a></li>
             <li><a href={localePath(lang, '/agent-ready-index/')}>{L.index}</a></li>
             <li><a href={localePath(lang, '/manifesto/')}>{L.manifesto}</a></li>
             <li><a href={localePath(lang, '/governance/')}>{L.governance}</a></li>
@@ -158,6 +163,8 @@ const contributeHref = localePath(lang, '/about/#contribute');
             <li><a href={GITHUB}>GitHub</a></li>
             <li><a href={REPO}>diwan-ai/diwan</a></li>
             <li><a href="/llms.txt">llms.txt</a></li>
+            <li><a href={localePath(lang, '/updates.xml')}>RSS</a></li>
+            <li><a href="/events.ics">iCal</a></li>
             <li><a href="/index.json">index.json</a></li>
             <li><a href="/sitemap-index.xml">sitemap</a></li>
           </ul>

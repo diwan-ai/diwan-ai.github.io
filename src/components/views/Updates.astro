@@ -1,0 +1,92 @@
+---
+// The updates hub (/updates/): answer-first line, filter chips, upcoming events pinned on top, then everything
+// else newest first (releases, company news, past events, new entries in the directory).
+// The chips filter with JS; without JS every card shows.
+import Base from '../../layouts/Base.astro';
+import Icon from '../Icon.astro';
+import PageHead from '../PageHead.astro';
+import UpdateCard from '../UpdateCard.astro';
+import { t, localePath } from '../../lib/i18n.js';
+import { breadcrumbs, hubPage } from '../../lib/seo.js';
+import { getFeed, itemPath, rssPath, txt } from '../../lib/updates.js';
+
+interface Props { lang: 'ar' | 'en' }
+const { lang } = Astro.props;
+const L = t(lang);
+const feed = await getFeed();
+const path = '/updates/';
+const crumbs = [{ name: L.home, href: localePath(lang, '/') }, { name: L.updates, href: localePath(lang, path) }];
+const releases = feed.news.filter((n) => n.kind === 'release').length;
+const companyNews = feed.news.filter((n) => n.kind === 'company-update').length;
+const answer = lang === 'ar'
+  ? `مستجدات ديوان: ${feed.upcoming.length} فعالية قادمة، و${releases} إصدارًا، و${companyNews} من أخبار الشركات حول وكلاء الذكاء الاصطناعي والنماذج اللغوية للعربية والمنطقة، مع جديد الدليل. آخر تحديث ${feed.newest}.`
+  : `Diwan updates: ${feed.upcoming.length} upcoming events, ${releases} releases and ${companyNews} company updates about AI agents and LLMs for Arabic and MENA, plus new directory entries. Last updated ${feed.newest}.`;
+const description = answer;
+const upcomingRows = feed.upcoming.map((e) => ({ kind: 'event', date: e.starts, item: e }));
+const rows = [...upcomingRows, ...feed.stream];
+const chips = [
+  { id: '', name: L.all, n: rows.length },
+  { id: 'event-upcoming', name: L.upcomingEvents, n: upcomingRows.length },
+  { id: 'release', name: L.releases, n: releases },
+  { id: 'company-update', name: L.companyNews, n: companyNews },
+  { id: 'directory', name: L.newInDirectory, n: feed.digests.length },
+];
+const links = rows.filter((r) => r.kind !== 'directory').map((r) => ({
+  name: txt(r.item, 'title', lang).text,
+  href: localePath(lang, itemPath(r)),
+}));
+---
+<Base lang={lang} path={path} title={L.updatesHubTitle} description={description} mdTwin={localePath(lang, '/updates.md')} jsonld={[hubPage(lang, path, L.updatesHubTitle, description, links, feed.newest), breadcrumbs(crumbs)]}>
+  <div class="wrap">
+    <PageHead lang={lang} crumbs={crumbs} eyebrow={L.updates} icon="calendar" title={L.updatesHubTitle} lead={answer}>
+      <p class="muted">{L.updatesRule}</p>
+      <ul class="co-links">
+        <li><a href={localePath(lang, '/events/')}><Icon name="calendar" size={18} /> {L.events}</a></li>
+        <li><a href={localePath(lang, '/communities/')}><Icon name="users" size={18} /> {L.communities}</a></li>
+        <li><a href={rssPath(lang)}><Icon name="link" size={18} /> {L.rssFeed}</a></li>
+        <li><a href="/events.ics"><Icon name="calendar" size={18} /> {L.calendarFeed}</a></li>
+      </ul>
+    </PageHead>
+
+    <noscript><style>.upd-filter { display: none; }</style></noscript>
+    <div class="upd-filter" role="group" aria-label={L.filterKind}>
+      {chips.map((c, i) => (
+        <button type="button" class="upd-chip" data-filter={c.id} aria-pressed={i === 0 ? 'true' : 'false'}>{c.name} <span class="count">{c.n}</span></button>
+      ))}
+    </div>
+
+    <section aria-labelledby="upd-list-title" id="upd-list">
+      <h2 id="upd-list-title" class="sr-only">{L.latestUpdates}</h2>
+      <ul class="cards upd-cards">
+        {rows.map((r) => <UpdateCard row={r} lang={lang} />)}
+      </ul>
+      <p class="muted" id="upd-count" aria-live="polite"></p>
+    </section>
+  </div>
+
+  <script is:inline define:vars={{ showing: L.showing }}>
+    (function () {
+      var bar = document.querySelector('.upd-filter');
+      var items = Array.prototype.slice.call(document.querySelectorAll('#upd-list .upd-item'));
+      var count = document.getElementById('upd-count');
+      if (!bar) return;
+      function apply(kind) {
+        var n = 0;
+        items.forEach(function (li) {
+          var ok = !kind || li.dataset.kind === kind;
+          li.hidden = !ok;
+          if (ok) n++;
+        });
+        bar.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.filter === kind ? 'true' : 'false'); });
+        count.textContent = showing + ': ' + n + ' / ' + items.length;
+        if (history.replaceState) history.replaceState(null, '', kind ? '#' + kind : location.pathname);
+      }
+      bar.addEventListener('click', function (ev) {
+        var b = ev.target.closest('button');
+        if (b) apply(b.dataset.filter);
+      });
+      var start = location.hash.slice(1);
+      if (start && bar.querySelector('[data-filter="' + start + '"]')) apply(start);
+    })();
+  </script>
+</Base>

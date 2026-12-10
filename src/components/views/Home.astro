@@ -1,15 +1,16 @@
 ---
 // Home page (both languages). Six parts at most, each with one job:
-// 1 hero with search, 2 the 4 doors, 3 industries and tasks, 4 latest additions, 5 Agent-Ready teaser, 6 contribute.
+// 1 hero with search, 2 the 4 doors, 3 industries and tasks, 4 what's new (next events + latest updates), 5 Agent-Ready teaser, 6 contribute.
 // The long texts (why Diwan, what we build, what we believe) live on /about/ and /manifesto/.
 import Base from '../../layouts/Base.astro';
 import Icon from '../Icon.astro';
-import EntryCard from '../EntryCard.astro';
+import UpdateCard from '../UpdateCard.astro';
 import CoLogo from '../CoLogo.astro';
 import { t, localePath } from '../../lib/i18n.js';
 import { FACT } from '../../lib/content.js';
 import { clip } from '../../lib/md.js';
-import { getCatalog, facetPath, industriesSorted, latestEntries } from '../../lib/catalog.js';
+import { getCatalog, facetPath, industriesSorted } from '../../lib/catalog.js';
+import { getFeed } from '../../lib/updates.js';
 import { getLogo } from '../../lib/logos.js';
 
 interface Props { lang: 'ar' | 'en' }
@@ -21,7 +22,10 @@ const officialCount = entries.filter((e) => e.official).length;
 const description = clip(FACT[lang]);
 const industries = industriesSorted(cat).slice(0, 8);
 const tasks = cat.facets.task.filter((f) => f.count > 0).sort((a, b) => b.count - a.count).slice(0, 8);
-const latest = latestEntries(cat, 6);
+// What's new: the 3 next events, then the 3 latest updates (new entries are inside the updates as a digest).
+const feed = await getFeed();
+const nextEvents = feed.upcoming.slice(0, 3).map((e) => ({ kind: 'event', date: e.starts, item: e }));
+const latestRows = feed.stream.slice(0, 3);
 const results = cat.scan?.results || [];
 const top = results.slice(0, 5).map((r) => ({ r, c: cat.companies.find((c) => c.scan === r) }));
 const companyCount = cat.companies.length;
@@ -130,12 +134,17 @@ const contributeUrl = localePath(lang, '/about/#contribute');
 
   <section class="section wrap" aria-labelledby="latest-title">
     <div class="section-head">
-      <h2 id="latest-title">{L.latest}</h2>
-      <a class="link-arrow" href={localePath(lang, '/directory/')}>{L.browseAll} <Icon name="arrow" size={18} /></a>
+      <h2 id="latest-title">{L.whatsNew}</h2>
+      <a class="link-arrow" href={localePath(lang, '/updates/')}>{L.allUpdates} <Icon name="arrow" size={18} /></a>
     </div>
-    <ul class="cards">
-      {latest.map((e) => <EntryCard e={e} lang={lang} />)}
-    </ul>
+    {nextEvents.length > 0 && (
+      <>
+        <h3 class="sub-title"><a href={localePath(lang, '/events/')}>{L.nextEvents}</a></h3>
+        <ul class="cards">{nextEvents.map((r) => <UpdateCard row={r} lang={lang} headingLevel="h4" />)}</ul>
+      </>
+    )}
+    <h3 class="sub-title"><a href={localePath(lang, '/updates/')}>{L.latestUpdates}</a></h3>
+    <ul class="cards">{latestRows.map((r) => <UpdateCard row={r} lang={lang} headingLevel="h4" />)}</ul>
   </section>
 
   {top.length > 0 && (

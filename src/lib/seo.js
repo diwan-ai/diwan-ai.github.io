@@ -197,3 +197,93 @@ export function entryLd(e, lang, company) {
 export function ldJson(obj) {
   return JSON.stringify(obj).replace(/</g, '\\u003c');
 }
+
+// ---------- Updates section ----------
+
+const ATTENDANCE = {
+  online: 'https://schema.org/OnlineEventAttendanceMode',
+  offline: 'https://schema.org/OfflineEventAttendanceMode',
+  hybrid: 'https://schema.org/MixedEventAttendanceMode',
+};
+
+/** One event page: schema.org Event. */
+export function eventLd(e, lang, { name, description, organizer }) {
+  const url = absUrl(localePath(lang, `/events/${e.id}/`));
+  const place = { '@type': 'Place', name: [e.city, regionLabel(e.country, 'en')].filter(Boolean).join(', '), address: { '@type': 'PostalAddress', addressCountry: e.country, ...(e.city ? { addressLocality: e.city } : {}) } };
+  const virtual = { '@type': 'VirtualLocation', url: e.url };
+  const ld = {
+    '@context': 'https://schema.org',
+    '@type': 'Event',
+    '@id': `${url}#event`,
+    name,
+    description,
+    startDate: e.starts,
+    endDate: e.ends || e.starts,
+    eventAttendanceMode: ATTENDANCE[e.attendance] || ATTENDANCE.offline,
+    eventStatus: 'https://schema.org/EventScheduled',
+    location: e.attendance === 'online' ? virtual : e.attendance === 'hybrid' ? [place, virtual] : place,
+    organizer: organizer || { '@type': 'Organization', name: e.organizer },
+    url: e.url,
+    mainEntityOfPage: url,
+    inLanguage: lang,
+    isAccessibleForFree: undefined,
+  };
+  delete ld.isAccessibleForFree;
+  return ld;
+}
+
+/** One news or release page: schema.org NewsArticle. */
+export function newsLd(n, lang, { headline, description, about }) {
+  const url = absUrl(localePath(lang, `/updates/${n.id}/`));
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'NewsArticle',
+    '@id': `${url}#article`,
+    headline: headline.length > 110 ? `${headline.slice(0, 107)}…` : headline,
+    description,
+    datePublished: n.date,
+    dateModified: n.checked || n.date,
+    inLanguage: lang,
+    url,
+    mainEntityOfPage: url,
+    image: absUrl('/img/banner-pattern.jpg'),
+    author: { '@id': ORG_ID },
+    publisher: { '@id': ORG_ID },
+    isBasedOn: n.url,
+    ...(about.length ? { about } : {}),
+    isPartOf: { '@id': SITE_ID },
+  };
+}
+
+/** The communities page: CollectionPage with an ItemList of Organization. */
+export function communitiesLd(lang, path, name, description, list, dateModified) {
+  const url = absUrl(localePath(lang, path));
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    '@id': `${url}#page`,
+    url,
+    name,
+    description,
+    inLanguage: lang,
+    isPartOf: { '@id': SITE_ID },
+    ...(dateModified ? { dateModified } : {}),
+    mainEntity: {
+      '@type': 'ItemList',
+      name,
+      numberOfItems: list.length,
+      itemListElement: list.map((c, i) => ({
+        '@type': 'ListItem',
+        position: i + 1,
+        item: {
+          '@type': 'Organization',
+          name: c.name.en,
+          ...(c.name.ar && c.name.ar !== c.name.en ? { alternateName: c.name.ar } : {}),
+          url: c.url,
+          description: c.summary[lang] || c.summary.en,
+          ...(c.countries.length ? { areaServed: c.countries.map((x) => ({ '@type': 'Country', name: regionLabel(x, 'en') })) } : {}),
+        },
+      })),
+    },
+  };
+}

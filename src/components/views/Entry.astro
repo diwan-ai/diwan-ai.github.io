@@ -5,6 +5,8 @@ import Icon from '../Icon.astro';
 import Badge from '../Badge.astro';
 import Crumbs from '../Crumbs.astro';
 import EntryCard from '../EntryCard.astro';
+import UpdateCard from '../UpdateCard.astro';
+import { getFeed } from '../../lib/updates.js';
 import { getEntries } from '../../lib/data.js';
 import { t, localePath, absUrl, typeLabel, typeOne, regionLabel, editUrl, fmtDate } from '../../lib/i18n.js';
 import { entryLd, breadcrumbs } from '../../lib/seo.js';
@@ -54,6 +56,7 @@ const chips = entryChips(cat, e);
 const chipsOf = (kind: string) => chips.filter((c) => c.kind === kind);
 const doors = entryDoors(cat, e);
 const plainText = e.summary_plain?.[lang];
+const releases = (await getFeed()).forEntry(e.id, 3).map((n) => ({ kind: n.kind, date: n.date, item: n }));
 ---
 <Base
   lang={lang}
@@ -134,6 +137,16 @@ const plainText = e.summary_plain?.[lang];
         </div>
       </aside>
     </div>
+
+    {releases.length > 0 && (
+      <section class="section" aria-labelledby="releases-title" style="padding-block-start:0">
+        <div class="section-head">
+          <h2 id="releases-title">{L.entryReleases}</h2>
+          <a class="link-arrow" href={localePath(lang, '/updates/')}>{L.allUpdates} <Icon name="arrow" size={18} /></a>
+        </div>
+        <ul class="cards">{releases.map((r) => <UpdateCard row={r} lang={lang} />)}</ul>
+      </section>
+    )}
 
     {related.length > 0 && (
       <section class="section" aria-labelledby="related-title" style="padding-block-start:0">

@@ -1,0 +1,10 @@
+---
+import NewsItem from '../../../components/views/NewsItem.astro';
+import { getFeed } from '../../../lib/updates.js';
+// One page per release or company update.
+export async function getStaticPaths() {
+  return (await getFeed()).news.map((n) => ({ params: { id: n.id } }));
+}
+const { id } = Astro.params;
+---
+<NewsItem lang="en" id={id} />

@@ -9,6 +9,10 @@ import { join } from 'node:path';
 
 const ROOT = join(process.cwd(), '..');
 const FORCE_REMOTE = process.env.DIWAN_REMOTE === '1';
+// DIWAN_DIR (optional): a different local folder for the diwan repo, e.g. a git worktree with unmerged data.
+// Default: ../diwan next to this repo.
+const DIWAN_DIR = process.env.DIWAN_DIR || join(ROOT, 'diwan');
+const localPath = (local) => (local.startsWith('diwan/') ? join(DIWAN_DIR, local.slice('diwan/'.length)) : join(ROOT, local));
 const RAW = 'https://raw.githubusercontent.com/diwan-ai';
 
 // One place for every source: local path (from the parent folder) and remote URL.
@@ -49,7 +53,7 @@ async function fetchText(url) {
 export function getSource(key) {
   if (!cache.has(key)) {
     const [local, remote] = SOURCES[key];
-    const path = join(ROOT, local);
+    const path = localPath(local);
     const p = !FORCE_REMOTE && existsSync(path) ? readFile(path, 'utf8') : fetchText(remote);
     cache.set(key, p);
   }
@@ -108,6 +112,28 @@ export function getTaxonomy() {
 export async function getCompanyList() {
   const { companies } = await getIndex();
   return Array.isArray(companies) ? companies.filter((c) => c && c.id) : [];
+}
+
+// ---------- Updates: events, communities, news (index.json `updates`; empty until the data lands) ----------
+
+const text2 = (x) => ({ ar: x?.ar || '', en: x?.en || x?.ar || '' });
+let updatesPromise;
+/**
+ * { events, communities, news } from index.json. Never throws. Robot items may have no Arabic yet:
+ * `ar_missing` is true then, and the page shows the English text with a small tag.
+ */
+export function getUpdates() {
+  updatesPromise ??= (async () => {
+    const u = (await getIndex()).updates || {};
+    const list = (k) => (Array.isArray(u[k]) ? u[k].filter((x) => x && x.id) : []);
+    const fix = (x, field) => ({ ...x, [field]: text2(x[field]), summary: text2(x.summary), ar_missing: !x[field]?.ar || !x.summary?.ar });
+    return {
+      events: list('events').map((x) => fix(x, 'title')),
+      communities: list('communities').map((x) => ({ cities: [], countries: [], languages: [], ...fix(x, 'name') })),
+      news: list('news').map((x) => fix(x, 'title')),
+    };
+  })();
+  return updatesPromise;
 }
 
 /** A markdown text, e.g. getText('manifesto', 'ar'). */

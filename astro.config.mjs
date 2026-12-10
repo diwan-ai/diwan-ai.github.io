@@ -5,6 +5,7 @@ import sitemap from '@astrojs/sitemap';
 import { getEntries } from './src/lib/data.js';
 import { syncLogos, companyLogoEntry } from './src/lib/logos.js';
 import { getCatalog } from './src/lib/catalog.js';
+import { getFeed } from './src/lib/updates.js';
 
 // Fetch the publisher logos before the pages are built (see src/lib/logos.js). Never fails the build.
 const logos = {
@@ -42,10 +43,16 @@ export default defineConfig({
       // lastmod from the data: an entry page uses its own last_checked date, every other page the newest date.
       serialize: async (item) => {
         const { entries, scan } = await getCatalog();
+        const feed = await getFeed();
         const m = item.url.match(/\/entry\/([^/]+)\/$/);
         const e = m && entries.find((x) => x.id === m[1]);
-        const newest = [scan?.date || '', ...entries.map((x) => x.last_checked)].filter(Boolean).sort().at(-1);
-        const d = e ? e.last_checked : newest;
+        // Update pages use their own date: a news item its checked date, an event its checked date.
+        const n = item.url.match(/\/updates\/([^/]+)\/$/);
+        const news = n && feed.news.find((x) => x.id === n[1]);
+        const v = item.url.match(/\/events\/([^/]+)\/$/);
+        const ev = v && feed.events.find((x) => x.id === v[1]);
+        const newest = [scan?.date || '', feed.newest, ...entries.map((x) => x.last_checked)].filter(Boolean).sort().at(-1);
+        const d = e ? e.last_checked : news ? news.checked || news.date : ev ? ev.checked : newest;
         if (d) item.lastmod = new Date(`${String(d).slice(0, 10)}T00:00:00Z`).toISOString();
         return item;
       },

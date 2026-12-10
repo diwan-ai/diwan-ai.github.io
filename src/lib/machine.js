@@ -5,6 +5,7 @@ import { SITE, REPO, GITHUB, t, localePath, typeLabel, typeOne, regionLabel, cou
 import { FACT, FAQ, FACT_TITLE, entryLead } from './content.js';
 import { getCatalog, facetPath } from './catalog.js';
 import { ariItem } from './i18n.js';
+import { getFeed, txt, eventDates, eventKind, eventPlace, kindLabel, digestTitle, communityKind, langName, cityName, TODAY } from './updates.js';
 
 const abs = (p) => `${SITE}${p}`;
 
@@ -40,6 +41,12 @@ export async function llmsTxt() {
   const tasks = live('task');
   const tools = live('works-with');
   const types = countByType(entries);
+  const feed = await getFeed();
+  const updLines = [
+    ...(feed.upcoming.length ? ['## Upcoming events', '', ...feed.upcoming.map((e) => `- ${eventDates(e)}: [${e.title.en}](${abs(`/en/events/${e.id}/`)}) (${eventPlace(e, 'en')})`), ''] : []),
+    ...(feed.news.length ? ['## Latest releases and company updates', '', ...feed.news.slice(0, 15).map((n) => `- ${n.date}: [${n.title.en}](${abs(`/en/updates/${n.id}/`)})`), ''] : []),
+  ];
+  const upd = updLines.length ? `${updLines.join('\n')}\n` : '';
   return `# Diwan
 
 > ${FACT.en}
@@ -58,6 +65,9 @@ Entries in the directory right now: ${entries.length} (the number grows; read /i
 - [Companies hub](${abs('/en/company/')}) ([markdown](${abs('/en/company.md')})): every company with its resources and Agent-Ready score
 - [Tasks hub](${abs('/en/task/')}): every task, with counts
 - [Tools hub](${abs('/en/works-with/')}): resources by the AI tool they work with
+- [Updates](${abs('/en/updates/')}) ([markdown](${abs('/en/updates.md')}), [RSS](${abs('/en/updates.xml')})): new releases, company updates and events about AI agents and LLMs, collected every day from trusted sources
+- [Events](${abs('/en/events/')}) ([markdown](${abs('/en/events.md')}), [iCal](${abs('/events.ics')})): upcoming and past AI agent events in the region or for Arabic
+- [Communities](${abs('/en/communities/')}) ([markdown](${abs('/en/communities.md')})): active AI agent and LLM builder communities in the region
 
 ## Arabic versions (markdown)
 
@@ -67,6 +77,9 @@ Entries in the directory right now: ${entries.length} (the number grows; read /i
 - [مؤشر الجاهزية للوكلاء](${abs('/agent-ready-index.md')})
 - [القطاعات والمهام](${abs('/industry.md')})
 - [الشركات](${abs('/company.md')})
+- [المستجدات](${abs('/updates.md')}) ([RSS](${abs('/updates.xml')}))
+- [الفعاليات](${abs('/events.md')})
+- [المجتمعات](${abs('/communities.md')})
 
 ## Data
 
@@ -82,7 +95,7 @@ ${industries.length ? `## By industry\n\n${industries.map((f) => `- [${f.en}](${
 
 ${cat.companies.map((c) => `- [${c.name.en}](${abs(`/en/company/${c.id}/`)}): ${c.entries.length} entries${c.scan ? `, Agent-Ready score ${c.scan.score}/100` : ''}`).join('\n')}
 
-## Directory by type
+${upd}## Directory by type
 
 ${types.map((ty) => `- [${ty.en}](${abs(`/en/type/${ty.id}/`)}): ${ty.count} entries`).join('\n')}
 
@@ -116,6 +129,15 @@ export async function llmsFullTxt() {
     for (const e of entries.filter((x) => x.type === ty.id)) {
       out.push(entryMd(e, 'en'), '', entryMd(e, 'ar').replace(/^### .*\n/, ''), '');
     }
+  }
+  // The updates section: events, news and communities, in English then Arabic.
+  const feed = await getFeed();
+  if (feed.events.length || feed.news.length || feed.communities.length) {
+    out.push('## Updates / المستجدات', '');
+    out.push((await updatesMd('en')).replace(/^# .*\n/, '').replace(/^## /gm, '### '), '');
+    out.push((await updatesMd('ar')).replace(/^# .*\n/, '').replace(/^## /gm, '### '), '');
+    out.push('## Communities / المجتمعات', '');
+    out.push((await communitiesMd('en')).replace(/^# .*\n/, '').replace(/^## /gm, '### '), '');
   }
   return out.join('\n');
 }
@@ -235,4 +257,59 @@ export async function companiesMd(lang) {
     }),
     '',
   ].join('\n');
+}
+
+// ---------- Updates section: markdown twins ----------
+
+/** One news, event or digest line in markdown. */
+function updateLine(row, lang, feed) {
+  const L = t(lang);
+  const it = row.item;
+  if (row.kind === 'directory') {
+    return `- ${row.date} · ${kindLabel('directory', lang)}: ${digestTitle(it.entries.length, lang)}: ${it.entries.map((e) => `[${e.name}](${abs(localePath(lang, `/entry/${e.id}/`))})`).join(', ')}`;
+  }
+  const title = txt(it, 'title', lang).text;
+  const sum = txt(it, 'summary', lang).text;
+  if (row.kind === 'event') {
+    return `- ${eventDates(it)} · ${eventKind(it.kind, lang)} · ${eventPlace(it, lang)}: [${title}](${abs(localePath(lang, `/events/${it.id}/`))}). ${sum} ${L.eventSite}: ${it.url}`;
+  }
+  const c = feed.companyOf(it);
+  return `- ${row.date} · ${kindLabel(row.kind, lang)}${c ? ` · ${c.name[lang]}` : ''}: [${title}](${abs(localePath(lang, `/updates/${it.id}/`))}). ${sum} ${L.sourceOf}: ${it.url}`;
+}
+
+export async function updatesMd(lang) {
+  const L = t(lang);
+  const feed = await getFeed();
+  const out = [`# ${L.updatesHubTitle}`, '', L.updatesLead, '', L.updatesRule, '', `${L.lastUpdated}: ${feed.newest}`, ''];
+  out.push(`- RSS: ${abs(localePath(lang, '/updates.xml'))}`, `- iCal: ${abs('/events.ics')}`, `- ${L.events}: ${abs(localePath(lang, '/events.md'))}`, `- ${L.communities}: ${abs(localePath(lang, '/communities.md'))}`, '');
+  out.push(`## ${L.upcomingEvents}`, '');
+  out.push(...(feed.upcoming.length ? feed.upcoming.map((e) => updateLine({ kind: 'event', date: e.starts, item: e }, lang, feed)) : [L.noUpcoming]), '');
+  out.push(`## ${L.latestUpdates}`, '');
+  out.push(...feed.stream.map((r) => updateLine(r, lang, feed)), '');
+  return out.join('\n');
+}
+
+export async function eventsMd(lang) {
+  const L = t(lang);
+  const feed = await getFeed();
+  const out = [`# ${L.eventsHubTitle}`, '', L.eventsLead, '', `- iCal: ${abs('/events.ics')}`, ''];
+  out.push(`## ${L.upcomingEvents}`, '', ...(feed.upcoming.length ? feed.upcoming.map((e) => updateLine({ kind: 'event', date: e.starts, item: e }, lang, feed)) : [L.noUpcoming]), '');
+  if (feed.past.length) out.push(`## ${L.pastEvents}`, '', ...feed.past.map((e) => updateLine({ kind: 'event', date: e.starts, item: e }, lang, feed)), '');
+  return out.join('\n');
+}
+
+export async function communitiesMd(lang) {
+  const L = t(lang);
+  const feed = await getFeed();
+  const sep = lang === 'ar' ? '، ' : ', ';
+  const out = [`# ${L.communitiesHubTitle}`, '', L.communitiesLead, ''];
+  for (const c of feed.communities) {
+    const where = [c.cities.map((x) => cityName(x, lang)).join(sep), c.countries.map((x) => regionLabel(x, lang)).join(sep)].filter(Boolean).join(' · ') || L.onlineGroups;
+    out.push(`## ${txt(c, 'name', lang).text}`, '', txt(c, 'summary', lang).text, '');
+    out.push(`- ${L.place}: ${where}`, `- ${L.type}: ${communityKind(c.kind, lang)}`, `- ${L.languages}: ${c.languages.map((x) => langName(x, lang)).join(sep)}`, `- ${L.website}: ${c.url}`);
+    if (c.activity_date) out.push(`- ${c.activity_date > TODAY ? L.nextActivity : L.lastActivity}: ${c.activity_date}${c.activity_url ? ` (${c.activity_url})` : ''}`);
+    if (c.status === 'inactive') out.push(`- ${L.status}: ${L.inactive}`);
+    out.push('');
+  }
+  return out.join('\n');
 }

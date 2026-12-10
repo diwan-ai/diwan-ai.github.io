@@ -1,0 +1,91 @@
+---
+// The communities page (/communities/): one card per community, grouped by country (online and multi-country
+// groups last). Each card: name, where, kind, languages, link, last activity date. JSON-LD: ItemList of Organization.
+import Base from '../../layouts/Base.astro';
+import Icon from '../Icon.astro';
+import PageHead from '../PageHead.astro';
+import { t, localePath, regionLabel } from '../../lib/i18n.js';
+import { breadcrumbs, communitiesLd } from '../../lib/seo.js';
+import { getFeed, txt, reportUrl, communityKind, langName, cityName, TODAY } from '../../lib/updates.js';
+
+interface Props { lang: 'ar' | 'en' }
+const { lang } = Astro.props;
+const L = t(lang);
+const feed = await getFeed();
+const path = '/communities/';
+const crumbs = [
+  { name: L.home, href: localePath(lang, '/') },
+  { name: L.updates, href: localePath(lang, '/updates/') },
+  { name: L.communities, href: localePath(lang, path) },
+];
+const list = [...feed.communities].sort((a, b) => Number(a.status === 'inactive') - Number(b.status === 'inactive') || String(b.activity_date).localeCompare(String(a.activity_date)));
+const active = list.filter((c) => c.status !== 'inactive').length;
+const sep = lang === 'ar' ? '، ' : ', ';
+// Groups: one per country when the community is in one country, else "online and across the region".
+const groups: { id: string; name: string; list: any[] }[] = [];
+for (const c of list) {
+  const id = c.countries.length === 1 ? c.countries[0] : 'region';
+  let g = groups.find((x) => x.id === id);
+  if (!g) groups.push((g = { id, name: id === 'region' ? L.onlineGroups : regionLabel(id, lang), list: [] }));
+  g.list.push(c);
+}
+groups.sort((a, b) => Number(a.id === 'region') - Number(b.id === 'region') || b.list.length - a.list.length || a.name.localeCompare(b.name));
+const countries = [...new Set(list.flatMap((c) => c.countries))];
+const answer = lang === 'ar'
+  ? `${active} مجتمعًا نشطًا لبناة وكلاء الذكاء الاصطناعي والنماذج اللغوية في ${countries.length} دول من المنطقة وعبر الإنترنت، ولكل منها نشاط مثبت خلال الأشهر الستة الماضية.`
+  : `${active} active communities of people who build with AI agents and LLMs, in ${countries.length} MENA countries and online. Each one showed activity in the last 6 months.`;
+const updated = list.map((c) => c.checked).filter(Boolean).sort().at(-1) || '';
+---
+<Base lang={lang} path={path} title={L.communitiesHubTitle} description={answer} mdTwin={localePath(lang, '/communities.md')} jsonld={[communitiesLd(lang, path, L.communitiesHubTitle, answer, list, updated), breadcrumbs(crumbs)]}>
+  <div class="wrap">
+    <PageHead lang={lang} crumbs={crumbs} eyebrow={L.communities} icon="users" title={L.communitiesHubTitle} lead={answer}>
+      <p class="muted">{L.communitiesLead} · {L.lastUpdated}: <time datetime={updated}>{updated}</time></p>
+      <ul class="co-links">
+        <li><a href={localePath(lang, '/events/')}><Icon name="calendar" size={18} /> {L.events}</a></li>
+        <li><a href={localePath(lang, '/updates/')}><Icon name="list" size={18} /> {L.allUpdates}</a></li>
+      </ul>
+    </PageHead>
+
+    <nav aria-label={L.byCountry}>
+      <ul class="chip-nav">
+        {groups.map((g) => <li><a href={`#g-${g.id}`}>{g.name} <span class="count">{g.list.length}</span></a></li>)}
+      </ul>
+    </nav>
+
+    {groups.map((g) => (
+      <section class="section co-sector" id={`g-${g.id}`} aria-labelledby={`gh-${g.id}`}>
+        <h2 id={`gh-${g.id}`}>{g.name} <span class="count">{g.list.length}</span></h2>
+        <ul class="cards">
+          {g.list.map((c) => {
+            const name = txt(c, 'name', lang);
+            const sum = txt(c, 'summary', lang);
+            const where = [c.cities.map((x: string) => cityName(x, lang)).join(sep), c.countries.length > 1 ? c.countries.map((x: string) => regionLabel(x, lang)).join(sep) : ''].filter(Boolean).join(' · ');
+            const future = c.activity_date > TODAY;
+            return (
+              <li id={`c-${c.id}`} class="comm-item">
+                <article class="card comm-card">
+                  <div class="card-top">
+                    <span class="card-icon"><Icon name="users" size={22} /></span>
+                    <div class="card-title">
+                      <h3><a href={c.url} rel="noopener" lang={name.en ? 'en' : undefined} dir="auto">{name.text}</a></h3>
+                      <div class="card-pub">{[where, communityKind(c.kind, lang)].filter(Boolean).join(' · ')}</div>
+                    </div>
+                  </div>
+                  <p class="card-text" lang={sum.en ? 'en' : undefined} dir="auto">{sum.text}</p>
+                  <div class="card-foot upd-foot">
+                    <ul class="chips">
+                      <li><span class="chip">{c.languages.map((x: string) => langName(x, lang)).join(sep)}</span></li>
+                      {c.status === 'inactive' && <li><span class="chip">{L.inactive}</span></li>}
+                      {c.activity_date && <li><span class="chip chip-type">{future ? L.nextActivity : L.lastActivity}: {c.activity_url ? <a class="over" href={c.activity_url} rel="noopener"><time datetime={c.activity_date}>{c.activity_date}</time></a> : <time datetime={c.activity_date}>{c.activity_date}</time>}</span></li>}
+                    </ul>
+                    <a class="over upd-report" href={reportUrl(c.id)} rel="noopener">{L.report}</a>
+                  </div>
+                </article>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+    ))}
+  </div>
+</Base>

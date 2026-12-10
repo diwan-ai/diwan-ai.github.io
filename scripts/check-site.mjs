@@ -107,9 +107,28 @@ for (const f of pages) {
   }
 
   // 7. JSON-LD parses
+  const lds = [];
   for (const m of html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)) {
-    try { JSON.parse(m[1]); } catch (err) { fail(url, `JSON-LD does not parse: ${err.message}`); }
+    try { lds.push(JSON.parse(m[1])); } catch (err) { fail(url, `JSON-LD does not parse: ${err.message}`); }
   }
+
+  // 10. event and news pages carry their structured data
+  if (/^(\/en)?\/events\/[^/]+\/$/.test(url)) {
+    const ev = lds.find((x) => x['@type'] === 'Event');
+    if (!ev) fail(url, 'no Event JSON-LD');
+    else {
+      if (!/^\d{4}-\d{2}-\d{2}/.test(ev.startDate || '')) fail(url, 'Event JSON-LD has no valid startDate');
+      for (const k of ['name', 'location', 'eventAttendanceMode', 'url']) if (!ev[k]) fail(url, `Event JSON-LD has no ${k}`);
+    }
+  }
+  if (/^(\/en)?\/updates\/[^/]+\/$/.test(url)) {
+    const na = lds.find((x) => x['@type'] === 'NewsArticle');
+    if (!na) fail(url, 'no NewsArticle JSON-LD');
+    else for (const k of ['headline', 'datePublished', 'publisher', 'isBasedOn']) if (!na[k]) fail(url, `NewsArticle JSON-LD has no ${k}`);
+  }
+
+  // 12. RSS link in the head
+  if (!is404 && !/<link rel="alternate" type="application\/rss\+xml" href="[^"]+updates\.xml"/.test(html)) fail(url, 'no RSS <link> in the head');
 
   // 9. head tags
   if (!is404 && !noindex) {
@@ -142,6 +161,28 @@ for (const f of pages) {
     if (!attr(m[0], 'width') || !attr(m[0], 'height')) fail(url, `img without width/height: ${m[0].slice(0, 80)}`);
   }
 }
+
+// 11. feeds: RSS parses, iCal files start right
+for (const feed of ['/updates.xml', '/en/updates.xml']) {
+  if (!fileSet.has(feed)) { fail(feed, 'missing RSS feed'); continue; }
+  const x = await readFile(join(DIST, feed), 'utf8');
+  if (!/^<\?xml[^>]*\?>\s*<rss version="2\.0"/.test(x)) fail(feed, 'not an RSS 2.0 document');
+  if (!/<channel>[\s\S]*<title>[^<]+<\/title>[\s\S]*<link>https:\/\/[^<]+<\/link>[\s\S]*<\/channel>/.test(x)) fail(feed, 'channel needs a title and a link');
+  const items = [...x.matchAll(/<item>([\s\S]*?)<\/item>/g)].map((m) => m[1]);
+  if (items.length > 50) fail(feed, `${items.length} items (max 50)`);
+  items.forEach((it, i) => {
+    for (const k of ['title', 'link', 'guid', 'pubDate']) if (!new RegExp(`<${k}[^>]*>[^<]+</${k}>`).test(it)) fail(feed, `item ${i + 1} has no ${k}`);
+    if (it.includes('<![CDATA[') || /&(?!amp;|lt;|gt;|quot;|#\d+;)/.test(it)) fail(feed, `item ${i + 1} has unescaped text`);
+  });
+  if ((x.match(/<item>/g) || []).length !== (x.match(/<\/item>/g) || []).length) fail(feed, 'unbalanced <item> tags');
+}
+for (const f of [...fileSet].filter((p) => p.endsWith('.ics'))) {
+  const x = await readFile(join(DIST, f), 'utf8');
+  if (!x.startsWith('BEGIN:VCALENDAR')) fail(f, 'iCal file does not start with BEGIN:VCALENDAR');
+  if (!x.trimEnd().endsWith('END:VCALENDAR')) fail(f, 'iCal file does not end with END:VCALENDAR');
+  if ((x.match(/BEGIN:VEVENT/g) || []).length !== (x.match(/END:VEVENT/g) || []).length) fail(f, 'unbalanced VEVENT blocks');
+}
+if (!fileSet.has('/events.ics')) fail('/events.ics', 'missing calendar feed');
 
 // 8. orphan pages (the home pages are the roots)
 for (const url of pageUrls) {

@@ -1,0 +1,55 @@
+---
+// The events hub (/events/): upcoming events first (soonest first), then past events (newest first).
+// Each event has its own page, an .ics file, and all upcoming events are in one calendar feed (/events.ics).
+import Base from '../../layouts/Base.astro';
+import Icon from '../Icon.astro';
+import PageHead from '../PageHead.astro';
+import UpdateCard from '../UpdateCard.astro';
+import { t, localePath } from '../../lib/i18n.js';
+import { breadcrumbs, hubPage } from '../../lib/seo.js';
+import { getFeed, txt } from '../../lib/updates.js';
+
+interface Props { lang: 'ar' | 'en' }
+const { lang } = Astro.props;
+const L = t(lang);
+const feed = await getFeed();
+const path = '/events/';
+const crumbs = [
+  { name: L.home, href: localePath(lang, '/') },
+  { name: L.updates, href: localePath(lang, '/updates/') },
+  { name: L.events, href: localePath(lang, path) },
+];
+const next = feed.upcoming[0];
+const nextName = next ? txt(next, 'title', lang).text : '';
+const answer = lang === 'ar'
+  ? `${feed.upcoming.length} فعالية قادمة حول وكلاء الذكاء الاصطناعي والنماذج اللغوية للعربية والمنطقة${next ? `، أقربها «${nextName}» في ${next.starts}` : ''}. و${feed.past.length} فعالية سابقة.`
+  : `${feed.upcoming.length} upcoming events about AI agents and LLMs for Arabic and MENA${next ? `; the next one is "${nextName}" on ${next.starts}` : ''}. Plus ${feed.past.length} past events.`;
+const links = [...feed.upcoming, ...feed.past].map((e) => ({ name: txt(e, 'title', lang).text, href: localePath(lang, `/events/${e.id}/`) }));
+const row = (e: any) => ({ kind: 'event', date: e.starts, item: e });
+---
+<Base lang={lang} path={path} title={L.eventsHubTitle} description={answer} mdTwin={localePath(lang, '/events.md')} jsonld={[hubPage(lang, path, L.eventsHubTitle, answer, links, feed.newest), breadcrumbs(crumbs)]}>
+  <div class="wrap">
+    <PageHead lang={lang} crumbs={crumbs} eyebrow={L.events} icon="calendar" title={L.eventsHubTitle} lead={answer}>
+      <p class="muted">{L.eventsLead}</p>
+      <ul class="co-links">
+        <li><a href="/events.ics"><Icon name="calendar" size={18} /> {L.calendarFeed}</a></li>
+        <li><a href={localePath(lang, '/communities/')}><Icon name="users" size={18} /> {L.communities}</a></li>
+        <li><a href={localePath(lang, '/updates/')}><Icon name="list" size={18} /> {L.allUpdates}</a></li>
+      </ul>
+    </PageHead>
+
+    <section class="section section-first" aria-labelledby="up-title">
+      <h2 id="up-title">{L.upcomingEvents} <span class="count">{feed.upcoming.length}</span></h2>
+      {feed.upcoming.length
+        ? <ul class="cards">{feed.upcoming.map((e) => <UpdateCard row={row(e)} lang={lang} />)}</ul>
+        : <p class="notice"><Icon name="calendar" size={22} /> <span>{L.noUpcoming}</span></p>}
+    </section>
+
+    {feed.past.length > 0 && (
+      <section class="section" aria-labelledby="past-title">
+        <h2 id="past-title">{L.pastEvents} <span class="count">{feed.past.length}</span></h2>
+        <ul class="cards">{feed.past.map((e) => <UpdateCard row={row(e)} lang={lang} />)}</ul>
+      </section>
+    )}
+  </div>
+</Base>

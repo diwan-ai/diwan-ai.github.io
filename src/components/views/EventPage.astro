@@ -1,0 +1,81 @@
+---
+// One event (/events/<id>/): answer-first line, the facts (dates, place, organizer), Event JSON-LD,
+// an «add to calendar» .ics file, the official link and a «report a problem» link.
+import Base from '../../layouts/Base.astro';
+import Icon from '../Icon.astro';
+import Crumbs from '../Crumbs.astro';
+import CoLogo from '../CoLogo.astro';
+import UpdateCard from '../UpdateCard.astro';
+import { t, localePath, absUrl } from '../../lib/i18n.js';
+import { breadcrumbs, eventLd } from '../../lib/seo.js';
+import { getFeed, txt, reportUrl, eventPlace, eventDates, eventKind, isUpcoming } from '../../lib/updates.js';
+import { clip } from '../../lib/md.js';
+
+interface Props { lang: 'ar' | 'en'; id: string }
+const { lang, id } = Astro.props;
+const L = t(lang);
+const feed = await getFeed();
+const e = feed.events.find((x) => x.id === id)!;
+const path = `/events/${e.id}/`;
+const title = txt(e, 'title', lang);
+const summary = txt(e, 'summary', lang);
+const company = feed.companyOf(e);
+const community = feed.communityOf(e);
+const upcoming = isUpcoming(e);
+const crumbs = [
+  { name: L.home, href: localePath(lang, '/') },
+  { name: L.events, href: localePath(lang, '/events/') },
+  { name: title.text, href: localePath(lang, path) },
+];
+const place = eventPlace(e, lang);
+const kind = eventKind(e.kind, lang);
+const answer = lang === 'ar'
+  ? `${title.text}: ${kind}${upcoming ? '' : ' (انتهت)'}، ${eventDates(e)}، ${place}. ${summary.text}`
+  : `${title.text}: ${kind.toLowerCase()}${upcoming ? '' : ' (ended)'}, ${eventDates(e)}, ${place}. ${summary.text}`;
+const organizer = company
+  ? { '@type': 'Organization', name: company.name.en, url: company.website || absUrl(localePath(lang, `/company/${company.id}/`)) }
+  : { '@type': 'Organization', name: e.organizer };
+const ld = [eventLd(e, lang, { name: title.text, description: summary.text, organizer }), breadcrumbs(crumbs)];
+const pageTitle = title.en && lang === 'ar' ? clip(title.text, 50) : title.text;
+// Other events: the next upcoming ones, else the latest past ones.
+const others = [...feed.upcoming, ...feed.past].filter((x) => x.id !== e.id).slice(0, 3).map((x) => ({ kind: 'event', date: x.starts, item: x }));
+---
+<Base lang={lang} path={path} title={pageTitle} description={answer} ogType="article" jsonld={ld}>
+  <div class="wrap">
+    <header class="page-head">
+      <Crumbs items={crumbs} label={L.breadcrumbs} />
+      <p class="eyebrow"><Icon name="calendar" size={16} /> {kind} · <time datetime={e.starts}>{eventDates(e)}</time>{!upcoming && <> · <span class="chip">{L.ended}</span></>}{title.en && <> · <span class="chip chip-en">{L.inEnglish}</span></>}</p>
+      <h1 lang={title.en ? 'en' : undefined} dir="auto">{title.text}</h1>
+      <p class="answer" lang={summary.en ? 'en' : undefined} dir="auto">{summary.text}</p>
+      <div class="btn-row">
+        <a class="btn btn-primary" href={e.url} rel="noopener">{L.eventSite} <Icon name="external" size={18} /></a>
+        {upcoming && <a class="btn btn-ghost" href={`/events/${e.id}.ics`} download><Icon name="calendar" size={18} /> {L.addToCalendar}</a>}
+        <a class="btn btn-ghost" href={reportUrl(e.id)} rel="noopener"><Icon name="edit" size={18} /> {L.report}</a>
+      </div>
+    </header>
+
+    <section class="panel" aria-labelledby="facts-title">
+      <h2 id="facts-title" class="sr-only">{L.newsDetail}</h2>
+      <dl class="facts">
+        <div><dt><Icon name="calendar" size={18} />{L.dates}</dt><dd><time datetime={e.starts}>{eventDates(e)}</time></dd></div>
+        <div><dt><Icon name="globe" size={18} />{L.place}</dt><dd>{place}</dd></div>
+        <div><dt><Icon name="tag" size={18} />{L.type}</dt><dd>{kind}</dd></div>
+        <div><dt><Icon name="users" size={18} />{L.organizer}</dt><dd><bdi>{e.organizer}</bdi></dd></div>
+        {company && <div><dt><Icon name="building" size={18} />{L.company}</dt><dd><a class="upd-co" href={localePath(lang, `/company/${company.id}/`)}><CoLogo c={company} lang={lang} size={24} /><bdi>{company.name[lang]}</bdi></a></dd></div>}
+        {community && <div><dt><Icon name="users" size={18} />{L.community}</dt><dd><a href={`${localePath(lang, '/communities/')}#c-${community.id}`}><bdi>{txt(community, 'name', lang).text}</bdi></a></dd></div>}
+        <div><dt><Icon name="link" size={18} />{L.eventSite}</dt><dd><a href={e.url} class="ltr" rel="noopener">{e.url.replace(/^https:\/\//, '')}</a></dd></div>
+        <div><dt><Icon name="check" size={18} />{L.lastChecked}</dt><dd><time datetime={e.checked}>{e.checked}</time></dd></div>
+      </dl>
+    </section>
+
+    {others.length > 0 && (
+      <section class="section" aria-labelledby="more-title">
+        <div class="section-head">
+          <h2 id="more-title">{upcoming ? L.nextEvents : L.events}</h2>
+          <a class="link-arrow" href={localePath(lang, '/events/')}>{L.allEvents} <Icon name="arrow" size={18} /></a>
+        </div>
+        <ul class="cards">{others.map((r) => <UpdateCard row={r} lang={lang} />)}</ul>
+      </section>
+    )}
+  </div>
+</Base>
