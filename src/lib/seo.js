@@ -145,7 +145,7 @@ function schemaType(e) {
     case 'model':
       return 'SoftwareApplication';
     default:
-      return 'CreativeWork'; // benchmark, list
+      return 'CreativeWork'; // benchmark, guide, list
   }
 }
 

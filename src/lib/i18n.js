@@ -26,6 +26,7 @@ export const TYPES = [
   { id: 'plugin', en: 'Plugins', ar: 'الإضافات', one_en: 'Plugin', one_ar: 'إضافة' },
   { id: 'mcp-server', en: 'MCP servers', ar: 'خوادم MCP', one_en: 'MCP server', one_ar: 'خادم MCP' },
   { id: 'api', en: 'Agent-ready APIs', ar: 'واجهات برمجة التطبيقات الجاهزة للوكلاء', one_en: 'API', one_ar: 'واجهة برمجة تطبيقات' },
+  { id: 'guide', en: 'Guides and frameworks', ar: 'أدلة وأُطر', one_en: 'Guide', one_ar: 'دليل' },
   { id: 'list', en: 'Other lists', ar: 'قوائم أخرى', one_en: 'List', one_ar: 'قائمة' },
 ];
 export const typeInfo = (id) => TYPES.find((t) => t.id === id) || { id, en: id, ar: id, one_en: id, one_ar: id };

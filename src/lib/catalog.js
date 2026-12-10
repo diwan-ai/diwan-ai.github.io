@@ -21,7 +21,7 @@ export const DOOR_TYPES = {
   business: ['skill', 'plugin', 'mcp-server', 'api'],
   developer: ['package', 'api', 'mcp-server', 'skill', 'plugin'],
   researcher: ['model', 'dataset', 'benchmark', 'list', 'package'],
-  leader: ['mcp-server', 'api', 'skill', 'plugin'],
+  leader: ['mcp-server', 'api', 'skill', 'plugin', 'guide'],
 };
 
 /** A simple id from a name: "Tap Payments" -> "tap-payments", "e&" -> "e-and". */
