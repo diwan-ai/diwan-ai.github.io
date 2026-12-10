@@ -3,6 +3,8 @@ import { getEntries, getText, getLatestScan, REPO_BLOB } from './data.js';
 import { cleanDoc, sections } from './md.js';
 import { SITE, REPO, GITHUB, t, localePath, typeLabel, typeOne, regionLabel, countByType, editUrl, fmtDate } from './i18n.js';
 import { FACT, FAQ, FACT_TITLE, entryLead } from './content.js';
+import { getCatalog, facetPath } from './catalog.js';
+import { ariItem } from './i18n.js';
 
 const abs = (p) => `${SITE}${p}`;
 
@@ -21,6 +23,7 @@ function entryMd(e, lang) {
   ];
   if (e.tags.length) lines.push(`- ${L.tags}: ${e.tags.join(', ')}`);
   if (e.license) lines.push(`- ${L.license}: ${e.license}`);
+  if (e.summary_plain) lines.splice(2, 1, `${entryLead(e, lang)} ${e.summary_plain[lang]}`, '', `${L.techSummary}: ${e.summary[lang]}`);
   lines.push(`- ${L.website}: ${e.url}`);
   if (e.repo) lines.push(`- ${L.repo}: https://github.com/${e.repo}`);
   lines.push(`- ${L.lastChecked}: ${fmtDate(e.last_checked)}`);
@@ -31,6 +34,11 @@ function entryMd(e, lang) {
 
 export async function llmsTxt() {
   const entries = await getEntries();
+  const cat = await getCatalog();
+  const live = (k) => cat.facets[k].filter((f) => f.count > 0);
+  const industries = live('industry');
+  const tasks = live('task');
+  const tools = live('works-with');
   const types = countByType(entries);
   return `# Diwan
 
@@ -59,6 +67,14 @@ Entries in the directory right now: ${entries.length} (the number grows; read /i
 - [index.json](${abs('/index.json')}): the full directory as JSON (same data as the diwan repo)
 - [llms-full.txt](${abs('/llms-full.txt')}): every entry as plain markdown, in English and Arabic
 - [Sitemap](${abs('/sitemap-index.xml')})
+
+## By audience (the 4 doors)
+
+${cat.doors.map((d) => `- [${d.en}](${abs(`/en/for/${d.id}/`)}) ([markdown](${abs(`/en/for/${d.id}.md`)})): ${d.desc_en || ''} ${d.count} entries`).join('\n')}
+
+${industries.length ? `## By industry\n\n${industries.map((f) => `- [${f.en}](${abs(`/en${facetPath('industry', f.id)}`)}): ${f.count} entries`).join('\n')}\n\n` : ''}${tasks.length ? `## By task\n\n${tasks.map((f) => `- [${f.en}](${abs(`/en${facetPath('task', f.id)}`)}): ${f.count} entries`).join('\n')}\n\n` : ''}${tools.length ? `## By tool (works with)\n\n${tools.map((f) => `- [${f.en}](${abs(`/en${facetPath('works-with', f.id)}`)}): ${f.count} entries`).join('\n')}\n\n` : ''}## Companies
+
+${cat.companies.map((c) => `- [${c.name.en}](${abs(`/en/company/${c.id}/`)}): ${c.entries.length} entries${c.scan ? `, Agent-Ready score ${c.scan.score}/100` : ''}`).join('\n')}
 
 ## Directory by type
 
@@ -134,6 +150,39 @@ export async function indexMd(lang) {
     out.push(`${L.scanOf}: ${scan.month}`, '', `| ${L.org} | ${L.sector} | ${L.country} | ${L.score} | ${L.grade} |`, '|---|---|---|---|---|');
     for (const r of scan.results) out.push(`| ${r.name} | ${r.sector} | ${r.country} | ${r.score} | ${L.grades[r.grade]} |`);
     out.push('');
+  }
+  return out.join('\n');
+}
+
+/** Markdown twin of a door page (/for/<audience>/). */
+export async function doorMd(audience, lang) {
+  const L = t(lang);
+  const cat = await getCatalog();
+  const d = cat.doors.find((x) => x.id === audience);
+  const out = [`# ${d[lang]}`, '', d[`desc_${lang}`] || '', '', `${L.entriesCount}: ${d.items.length}`, ''];
+  if (audience === 'leader') {
+    const scan = cat.scan;
+    out.push(`## ${L.index}`, '');
+    if (!scan) out.push(L.scanComing, '');
+    else {
+      const rs = scan.results;
+      const avg = rs.length ? Math.round(rs.reduce((s, r) => s + r.score, 0) / rs.length) : 0;
+      out.push(`${L.scanOf}: ${scan.month}. ${L.scanned}: ${rs.length}. ${L.average}: ${avg}/100.`, '');
+      out.push(`| ${L.org} | ${L.country} | ${L.score} | ${L.grade} |`, '|---|---|---|---|');
+      for (const r of rs) {
+        const c = cat.companies.find((x) => x.scan === r);
+        const name = c ? `[${c.name[lang]}](${abs(localePath(lang, `/company/${c.id}/`))})` : r.name;
+        out.push(`| ${name} | ${regionLabel(r.country, lang)} | ${r.score} | ${L.grades[r.grade]} |`);
+      }
+      out.push('', `## ${L.howToImprove}`, '');
+      const ids = [...new Set(rs.flatMap((r) => r.items.map((i) => i.id)))];
+      for (const id of ids) out.push(`- **${ariItem(id)[lang]}:** ${ariItem(id)[`fix_${lang}`]}`);
+      out.push('');
+    }
+  }
+  if (d.items.length) {
+    out.push(`## ${audience === 'leader' ? L.forLeaders : L.entries}`, '');
+    for (const e of d.items) out.push(entryMd(e, lang), '');
   }
   return out.join('\n');
 }

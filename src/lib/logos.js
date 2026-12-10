@@ -307,3 +307,28 @@ export function getLogoDataUrl(id) {
   if (!m?.ok || !existsSync(file)) return null;
   return `data:image/png;base64,${readFileSync(file).toString('base64')}`;
 }
+
+// ---------- Company logos ----------
+// A company gets a pseudo entry "co-<id>" so the same finder works for it.
+
+/** The pseudo entry used to find a company logo, or null when we have no URL for it. */
+export function companyLogoEntry(c) {
+  const ghOrg = c.github ? new URL(c.github).pathname.split('/').filter(Boolean)[0] : '';
+  const url = c.website || c.huggingface || c.github;
+  if (!url && !c.logo) return null;
+  return { id: `co-${c.id}`, logo: c.logo || undefined, repo: ghOrg ? `${ghOrg}/_` : undefined, url: url || c.logo };
+}
+
+/**
+ * The logo of a company for <img>, or null.
+ * Order: its own logo (set by hand or its GitHub org), then the logo of one of its entries, then its site icon.
+ */
+export function getCompanyLogo(c) {
+  const own = getLogo(`co-${c.id}`);
+  if (own && own.source !== 'favicon') return own;
+  for (const e of c.entries || []) {
+    const l = getLogo(e.id);
+    if (l) return l;
+  }
+  return own;
+}

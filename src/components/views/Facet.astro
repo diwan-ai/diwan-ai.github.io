@@ -1,0 +1,94 @@
+---
+// One browse page: an industry, a task, or a "works with" tool. Lists its entries.
+// Pages with 0 entries are never built (see getStaticPaths in the page files).
+import Base from '../../layouts/Base.astro';
+import Icon from '../Icon.astro';
+import Crumbs from '../Crumbs.astro';
+import EntryCard from '../EntryCard.astro';
+import { getCatalog, facetPath } from '../../lib/catalog.js';
+import { toolGuide } from '../../lib/tools.js';
+import { t, localePath } from '../../lib/i18n.js';
+import { collectionPage, breadcrumbs } from '../../lib/seo.js';
+import { clip } from '../../lib/md.js';
+
+interface Props { lang: 'ar' | 'en'; kind: 'industry' | 'task' | 'works-with'; id: string }
+const { lang, kind, id } = Astro.props;
+const L = t(lang);
+const cat = await getCatalog();
+const f = cat.facets[kind].find((x) => x.id === id)!;
+const items = f.items;
+const official = items.filter((e) => e.official).length;
+const name = f[lang];
+const path = facetPath(kind, id);
+const kindLabel = kind === 'industry' ? L.industry : kind === 'task' ? L.task : L.worksWith;
+const icon = kind === 'industry' ? 'grid' : kind === 'task' ? 'skill' : 'plug';
+const crumbs = [
+  { name: L.home, href: localePath(lang, '/') },
+  { name: L.directory, href: localePath(lang, '/directory/') },
+  { name: `${kindLabel}: ${name}`, href: localePath(lang, path) },
+];
+const answer = lang === 'ar'
+  ? {
+      industry: `موارد ذكاء اصطناعي عربية لقطاع «${name}» في دليل ديوان. عدد المُدخَلات: ${items.length}، منها ${official} رسمية.`,
+      task: `موارد ذكاء اصطناعي عربية تساعدك على: ${name}. عدد المُدخَلات في دليل ديوان: ${items.length}، منها ${official} رسمية.`,
+      'works-with': `موارد ذكاء اصطناعي عربية تعمل مع ${name}. عدد المُدخَلات في دليل ديوان: ${items.length}، منها ${official} رسمية.`,
+    }[kind]
+  : {
+      industry: `Arabic AI resources for ${name}, in the Diwan directory. Entries: ${items.length}, of which ${official} are official.`,
+      task: `Arabic AI resources to ${name.charAt(0).toLowerCase() + name.slice(1)}. Entries in the Diwan directory: ${items.length}, of which ${official} are official.`,
+      'works-with': `Arabic AI resources that work with ${name}. Entries in the Diwan directory: ${items.length}, of which ${official} are official.`,
+    }[kind];
+const description = clip(`${answer} ${items.slice(0, 4).map((e) => e.name).join(', ')}.`);
+const title = kind === 'works-with'
+  ? (lang === 'ar' ? `موارد عربية تعمل مع ${name}` : `Arabic AI that works with ${name}`)
+  : kind === 'task'
+    ? (lang === 'ar' ? `${name} بالذكاء الاصطناعي` : `${name} with AI`)
+    : (lang === 'ar' ? `الذكاء الاصطناعي العربي لقطاع ${name}` : `Arabic AI for ${name}`);
+const siblings = cat.facets[kind].filter((x) => x.count > 0);
+const guide = kind === 'works-with' ? toolGuide(id) : null;
+---
+<Base lang={lang} path={path} title={title} description={description} jsonld={[collectionPage(lang, path, title, description, items), breadcrumbs(crumbs)]}>
+  <div class="wrap">
+    <header class="page-head">
+      <Crumbs items={crumbs} label={L.breadcrumbs} />
+      <p class="eyebrow"><Icon name={icon} size={16} /> {kindLabel}</p>
+      <h1>{title}</h1>
+      <p class="answer">{answer}</p>
+    </header>
+
+    {guide && (guide.steps?.length || guide.docs.length > 0) && (
+      <section class="panel" aria-labelledby="howto-title" style="margin-block-end:1.5rem">
+        <h2 id="howto-title" style="font-size:1.2rem">{L.howToAdd}</h2>
+        {guide.steps?.length && (
+          <>
+            <p class="muted" style="margin:0 0 0.5rem">{L.stepsFrom} ({L.checkedOn} <time datetime={guide.checked}>{guide.checked}</time>):</p>
+            <ol class="steps">
+              {guide.steps.map((st) => (
+                <li>{st[lang]}{st.code && <pre><code>{st.code}</code></pre>}</li>
+              ))}
+            </ol>
+          </>
+        )}
+        {guide.docs.length > 0 && (
+          <ul class="co-links">
+            {guide.docs.map((d) => <li><a href={d.url}><Icon name="external" size={16} /> {d[lang]}</a></li>)}
+          </ul>
+        )}
+      </section>
+    )}
+
+    <ul class="cards">
+      {items.map((e) => <EntryCard e={e} lang={lang} />)}
+    </ul>
+    <nav aria-labelledby="siblings-title" style="margin-block-start:2rem">
+      <h2 id="siblings-title" style="font-size:1.2rem">{kind === 'industry' ? L.allIndustries : kind === 'task' ? L.allTasks : L.worksWith}</h2>
+      <ul class="type-nav">
+        {siblings.map((g) => (
+          <li><a href={localePath(lang, facetPath(kind, g.id))} aria-current={g.id === id ? 'page' : undefined}>{g[lang]} <span class="count">{g.count}</span></a></li>
+        ))}
+      </ul>
+    </nav>
+
+    <p style="margin-block-start:1rem"><a class="link-arrow" href={localePath(lang, '/directory/')}>{L.browseAll} <Icon name="arrow" size={18} /></a></p>
+  </div>
+</Base>

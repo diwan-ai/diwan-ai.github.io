@@ -1,0 +1,10 @@
+---
+import Facet from '../../components/views/Facet.astro';
+import { liveFacets } from '../../lib/catalog.js';
+// Only groups with at least one entry get a page.
+export async function getStaticPaths() {
+  return (await liveFacets('works-with')).map((f) => ({ params: { id: f.id } }));
+}
+const { id } = Astro.params;
+---
+<Facet lang="ar" kind="works-with" id={id} />

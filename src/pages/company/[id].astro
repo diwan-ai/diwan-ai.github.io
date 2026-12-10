@@ -1,0 +1,10 @@
+---
+import Company from '../../components/views/Company.astro';
+import { getCatalog } from '../../lib/catalog.js';
+// Companies with at least one entry or an Agent-Ready scan result.
+export async function getStaticPaths() {
+  return (await getCatalog()).companies.map((c) => ({ params: { id: c.id } }));
+}
+const { id } = Astro.params;
+---
+<Company lang="ar" id={id} />

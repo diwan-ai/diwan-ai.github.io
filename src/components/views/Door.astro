@@ -1,0 +1,227 @@
+---
+// A door page: one page per visitor type (audience). Best entries first.
+// The "leader" door starts with the Agent-Ready Index: summary, top companies, how to improve, company pages.
+// Filters: without JS, the industry and task links lead to their pages; with JS, two selects filter the cards here.
+import Base from '../../layouts/Base.astro';
+import Icon from '../Icon.astro';
+import Crumbs from '../Crumbs.astro';
+import EntryCard from '../EntryCard.astro';
+import { getCatalog, facetPath, sectorLabel } from '../../lib/catalog.js';
+import { t, localePath, regionLabel, ariItem } from '../../lib/i18n.js';
+import { collectionPage, breadcrumbs } from '../../lib/seo.js';
+import { clip } from '../../lib/md.js';
+
+interface Props { lang: 'ar' | 'en'; audience: string }
+const { lang, audience } = Astro.props;
+const L = t(lang);
+const cat = await getCatalog();
+const door = cat.doors.find((d) => d.id === audience)!;
+const items = door.items;
+const path = `/for/${audience}/`;
+const title = door[lang];
+const desc = door[`desc_${lang}`] || '';
+const crumbs = [
+  { name: L.home, href: localePath(lang, '/') },
+  { name: `${L.forYou}: ${title}`, href: localePath(lang, path) },
+];
+
+// Industries and tasks of the entries in this door, most used first.
+const related = (kind: 'industry' | 'task') => {
+  const field = kind === 'industry' ? 'industries' : 'tasks';
+  return cat.facets[kind]
+    .filter((f) => f.count > 0)
+    .map((f) => ({ ...f, here: items.filter((e) => e[field].includes(f.id)).length }))
+    .filter((f) => f.here > 0)
+    .sort((a, b) => b.here - a.here);
+};
+const relInd = related('industry');
+const relTask = related('task');
+
+// Agent-Ready Index summary (leader door only). Real scan data only; nothing is invented.
+const scan = audience === 'leader' ? cat.scan : null;
+const results = scan?.results || [];
+const avg = results.length ? Math.round(results.reduce((s, r) => s + r.score, 0) / results.length) : 0;
+const gradeCounts = ['ready', 'way', 'early', 'notyet'].map((g) => ({ g, n: results.filter((r) => r.grade === g).length }));
+const top = results.slice(0, 5);
+const companyFor = (name: string) => cat.companies.find((c) => c.scan && c.scan.name === name);
+const itemIds = [...new Set(results.flatMap((r) => r.items.map((i: any) => i.id)))];
+const improve = itemIds.map((id) => {
+  const rows = results.map((r) => r.items.find((i: any) => i.id === id)).filter(Boolean);
+  return { id, max: rows[0]?.max ?? 0, missing: rows.filter((i: any) => i.status !== 'pass').length, total: rows.length };
+});
+const mostMissed = [...improve].sort((a, b) => b.missing - a.missing)[0];
+const scannedCompanies = cat.companies.filter((c) => c.scan);
+
+const description = clip(audience === 'leader' && results.length
+  ? `${desc} ${L.scanned}: ${results.length}. ${L.average}: ${avg}/100.`
+  : `${desc} ${L.entriesCount}: ${items.length}.`);
+const strings = JSON.stringify({ showing: L.showing });
+---
+<Base lang={lang} path={path} title={title} description={description} mdTwin={localePath(lang, `/for/${audience}.md`)} jsonld={[collectionPage(lang, path, title, description, items), breadcrumbs(crumbs)]}>
+  <div class="wrap">
+    <header class="page-head">
+      <Crumbs items={crumbs} label={L.breadcrumbs} />
+      <div class="entry-head">
+        <span class="entry-icon"><Icon name={`door-${audience}`} size={30} /></span>
+        <div>
+          <p class="eyebrow" style="margin:0">{L.forYou}</p>
+          <h1>{title}</h1>
+        </div>
+      </div>
+      <p class="answer">{desc}</p>
+      <ul class="type-nav" aria-label={L.forYouLong}>
+        {cat.doors.map((d) => (
+          <li><a href={localePath(lang, `/for/${d.id}/`)} aria-current={d.id === audience ? 'page' : undefined}><Icon name={`door-${d.id}`} size={18} /> {d[lang]}</a></li>
+        ))}
+      </ul>
+    </header>
+
+    {audience === 'leader' && (
+      <section class="section" aria-labelledby="ari-title" style="padding-block-start:0">
+        <h2 id="ari-title">{L.index}</h2>
+        {scan ? (
+          <>
+            <p class="muted">{L.scanOf}: <span class="ltr">{scan.month}</span></p>
+            <div class="mini-stats">
+              <div class="stat stat-hero"><span class="stat-num">{results.length}</span><span class="stat-label">{L.scanned}</span></div>
+              <div class="stat"><span class="stat-num">{avg}</span><span class="stat-label">{L.average} / 100</span></div>
+              {gradeCounts.filter((x) => x.n > 0).slice(0, 2).map((x) => (
+                <div class="stat"><span class="stat-num">{x.n}</span><span class="stat-label">{L.grades[x.g]}</span></div>
+              ))}
+            </div>
+
+            <h3>{L.topCompanies}</h3>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>{L.org}</th><th>{L.sector}</th><th>{L.country}</th><th>{L.score}</th></tr></thead>
+                <tbody>
+                  {top.map((r) => {
+                    const c = companyFor(r.name);
+                    return (
+                      <tr>
+                        <td data-label={L.org}>{c ? <a href={localePath(lang, `/company/${c.id}/`)}>{c.name[lang]}</a> : r.name}</td>
+                        <td data-label={L.sector}>{sectorLabel(cat, r.sector, lang)}</td>
+                        <td data-label={L.country}>{regionLabel(r.country, lang)}</td>
+                        <td data-label={L.score}><span class={`score-pill g-${r.grade}`}>{r.score}</span> {L.grades[r.grade]}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {improve.length > 0 && (
+              <>
+                <h3>{L.howToImprove}</h3>
+                {mostMissed && mostMissed.missing > 0 && (
+                  <p class="notice"><Icon name="star" size={22} /> <span>{L.mostMissed}: <strong>{ariItem(mostMissed.id)[lang]}</strong> ({L.missedBy} {mostMissed.missing} / {mostMissed.total}).</span></p>
+                )}
+                <ol class="steps">
+                  {improve.map((it) => (
+                    <li><strong>{ariItem(it.id)[lang]} ({it.max})</strong>: {ariItem(it.id)[`fix_${lang}`]} <span class="muted">{L.missedBy} {it.missing} / {it.total}.</span></li>
+                  ))}
+                </ol>
+              </>
+            )}
+
+            <h3 style="margin-block-start:1.5rem">{L.allCompanies}</h3>
+            <ul class="type-nav">
+              {scannedCompanies.map((c) => (
+                <li><a href={localePath(lang, `/company/${c.id}/`)}>{c.name[lang]} <span class={`score-pill g-${c.scan.grade}`} style="min-width:2.4rem">{c.scan.score}</span></a></li>
+              ))}
+            </ul>
+          </>
+        ) : (
+          <p class="notice"><Icon name="calendar" size={22} /> <span>{L.scanComing}</span></p>
+        )}
+        <p><a class="link-arrow" href={localePath(lang, '/agent-ready-index/')}>{L.index}: {L.method} <Icon name="arrow" size={18} /></a></p>
+      </section>
+    )}
+
+    {items.length > 0 && (
+    <section aria-labelledby="entries-title">
+      <div class="section-head">
+        <h2 id="entries-title">{audience === 'leader' ? L.forLeaders : L.entries} <span class="muted" style="font-size:0.8em">({items.length})</span></h2>
+      </div>
+      <p class="muted">{L.bestFirst}</p>
+
+      {(relInd.length > 1 || relTask.length > 1) && (
+        <>
+          <noscript><style>#door-filters { display: none; }</style></noscript>
+          <form class="filters" id="door-filters" aria-label={L.search} onsubmit="return false" style="grid-template-columns:repeat(auto-fit,minmax(14rem,1fr))">
+            {relInd.length > 1 && (
+              <label class="field">{L.filterIndustry}
+                <select name="industry">
+                  <option value="">{L.all}</option>
+                  {relInd.map((f) => <option value={f.id}>{f[lang]} ({f.here})</option>)}
+                </select>
+              </label>
+            )}
+            {relTask.length > 1 && (
+              <label class="field">{L.filterTask}
+                <select name="task">
+                  <option value="">{L.all}</option>
+                  {relTask.map((f) => <option value={f.id}>{f[lang]} ({f.here})</option>)}
+                </select>
+              </label>
+            )}
+            <div class="filter-foot">
+              <p class="muted" id="filter-count" aria-live="polite" style="margin:0"></p>
+              <button type="reset" class="filter-reset">{L.reset}</button>
+            </div>
+          </form>
+        </>
+      )}
+
+      <ul class="cards" id="door-cards">
+        {items.map((e) => <EntryCard e={e} lang={lang} />)}
+      </ul>
+      <p class="no-results" id="no-results" hidden>{L.noResults}</p>
+    </section>
+    )}
+
+    {relInd.length > 0 && (
+      <section class="section" aria-labelledby="rel-ind" style="padding-block-end:0">
+        <h2 id="rel-ind" style="font-size:1.2rem">{L.relatedIndustries}</h2>
+        <ul class="type-nav">
+          {relInd.map((f) => <li><a href={localePath(lang, facetPath('industry', f.id))}>{f[lang]} <span class="count">{f.count}</span></a></li>)}
+        </ul>
+      </section>
+    )}
+    {relTask.length > 0 && (
+      <section class="section" aria-labelledby="rel-task" style="padding-block-start:1rem">
+        <h2 id="rel-task" style="font-size:1.2rem">{L.relatedTasks}</h2>
+        <ul class="type-nav">
+          {relTask.map((f) => <li><a href={localePath(lang, facetPath('task', f.id))}>{f[lang]} <span class="count">{f.count}</span></a></li>)}
+        </ul>
+      </section>
+    )}
+    <p><a class="link-arrow" href={localePath(lang, '/directory/')}>{L.browseAll} <Icon name="arrow" size={18} /></a></p>
+  </div>
+
+  <script is:inline define:vars={{ strings }}>
+    // Optional filter for the door page. The page is complete without it.
+    (function () {
+      var form = document.getElementById('door-filters');
+      if (!form) return;
+      var S = JSON.parse(strings);
+      var items = Array.prototype.slice.call(document.querySelectorAll('#door-cards .entry-item'));
+      var count = document.getElementById('filter-count');
+      var none = document.getElementById('no-results');
+      function has(list, v) { return !v || (' ' + list + ' ').indexOf(' ' + v + ' ') > -1; }
+      function apply() {
+        var ind = form.industry ? form.industry.value : '', task = form.task ? form.task.value : '', shown = 0;
+        items.forEach(function (li) {
+          var ok = has(li.dataset.industries, ind) && has(li.dataset.tasks, task);
+          li.hidden = !ok;
+          if (ok) shown++;
+        });
+        count.textContent = S.showing + ': ' + shown + ' / ' + items.length;
+        none.hidden = shown > 0;
+      }
+      form.addEventListener('input', apply);
+      form.addEventListener('reset', function () { setTimeout(apply, 0); });
+      apply();
+    })();
+  </script>
+</Base>

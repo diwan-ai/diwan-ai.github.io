@@ -9,6 +9,19 @@ import { getEntries, getText, REPO_BLOB } from '../../lib/data.js';
 import { cleanDoc, sections, clip } from '../../lib/md.js';
 import { t, localePath, countByType, regionLabel } from '../../lib/i18n.js';
 import { itemList } from '../../lib/seo.js';
+import { getCatalog, facetPath } from '../../lib/catalog.js';
+
+// Search synonyms: a word from one group also finds the other words of its group (Arabic and English).
+const SYNONYMS = [
+  ['متجر', 'متاجر', 'تجارة', 'store', 'shop', 'ecommerce', 'e-commerce', 'سلة', 'salla', 'زد', 'zid'],
+  ['دفع', 'مدفوعات', 'الدفع', 'payment', 'payments', 'pay', 'fintech', 'تقنية مالية'],
+  ['فاتورة', 'فواتير', 'invoice', 'invoicing', 'e-invoicing', 'zatca', 'زاتكا', 'الزكاة'],
+  ['تسويق', 'إعلان', 'إعلانات', 'حملات', 'marketing', 'ads', 'advertising', 'campaign'],
+  ['قرآن', 'القرآن', 'حديث', 'quran', 'hadith', 'islamic', 'إسلامي'],
+  ['كلام', 'صوت', 'speech', 'voice', 'asr', 'tts'],
+  ['ترجمة', 'ترجم', 'translate', 'translation'],
+  ['حكومة', 'حكومي', 'government', 'open data', 'بيانات مفتوحة'],
+];
 
 interface Props { lang: 'ar' | 'en' }
 const { lang } = Astro.props;
@@ -21,7 +34,10 @@ const regions = [...new Set(entries.flatMap((e) => e.regions))].sort((a, b) => r
 const officialCount = entries.filter((e) => e.official).length;
 const title = lang === 'ar' ? 'دليل ديوان' : 'The Diwan directory';
 const description = clip(`${lead} ${L.entriesCount}: ${entries.length}.`);
-const strings = JSON.stringify({ showing: L.showing });
+const strings = JSON.stringify({ showing: L.showing, syn: SYNONYMS });
+const cat = await getCatalog();
+const industries = cat.facets.industry.filter((f) => f.count > 0);
+const tasks = cat.facets.task.filter((f) => f.count > 0);
 ---
 <Base lang={lang} path="/directory/" title={title} description={description} mdTwin={localePath(lang, '/directory.md')} jsonld={[itemList(lang, title, entries)]}>
   <div class="wrap">
@@ -39,6 +55,18 @@ const strings = JSON.stringify({ showing: L.showing });
         ))}
       </ul>
     </nav>
+
+    {industries.length > 0 && (
+      <details class="panel" style="margin-block-end:1rem">
+        <summary style="cursor:pointer;font-weight:700;min-height:32px">{L.browseByIndustry} · {L.tasks}</summary>
+        <h2 style="font-size:1rem;margin-block-start:0.75rem">{L.industries}</h2>
+        <ul class="type-nav">{industries.map((f) => <li><a href={localePath(lang, facetPath('industry', f.id))}>{f[lang]} <span class="count">{f.count}</span></a></li>)}</ul>
+        {tasks.length > 0 && <>
+          <h2 style="font-size:1rem">{L.tasks}</h2>
+          <ul class="type-nav">{tasks.map((f) => <li><a href={localePath(lang, facetPath('task', f.id))}>{f[lang]} <span class="count">{f.count}</span></a></li>)}</ul>
+        </>}
+      </details>
+    )}
 
     <noscript><style>#filters { display: none; }</style></noscript>
     <form class="filters" id="filters" role="search" aria-label={L.search} onsubmit="return false">
@@ -100,14 +128,23 @@ const strings = JSON.stringify({ showing: L.showing });
         return s.toLowerCase().replace(/[ً-ْـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي');
       }
       items.forEach(function (li) { li._s = norm(li.dataset.search || ''); });
+      var groupsSyn = S.syn.map(function (g) { return g.map(norm); });
+      // Each query word becomes a list of words to try: the word itself, plus its synonyms.
+      function variants(w) {
+        var out = [w];
+        groupsSyn.forEach(function (g) {
+          if (w.length > 1 && g.some(function (x) { return x === w || (w.length > 2 && x.indexOf(w) === 0); })) out = out.concat(g);
+        });
+        return out;
+      }
       function apply() {
-        var words = norm(form.q.value).split(/\s+/).filter(Boolean);
+        var words = norm(form.q.value).split(/\s+/).filter(Boolean).map(variants);
         var ty = form.type.value, rg = form.region.value, of = form.official.value, shown = 0;
         items.forEach(function (li) {
           var ok = (!ty || li.dataset.type === ty) &&
             (!rg || (' ' + li.dataset.regions + ' ').indexOf(' ' + rg + ' ') > -1) &&
             (!of || li.dataset.official === of) &&
-            words.every(function (w) { return li._s.indexOf(w) > -1; });
+            words.every(function (vs) { return vs.some(function (w) { return li._s.indexOf(w) > -1; }); });
           li.hidden = !ok;
           if (ok) shown++;
         });

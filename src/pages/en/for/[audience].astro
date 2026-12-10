@@ -1,0 +1,10 @@
+---
+import Door from '../../../components/views/Door.astro';
+import { getCatalog } from '../../../lib/catalog.js';
+// The 4 doors always exist (one per audience).
+export async function getStaticPaths() {
+  return (await getCatalog()).doors.map((d) => ({ params: { audience: d.id } }));
+}
+const { audience } = Astro.params;
+---
+<Door lang="en" audience={audience} />

@@ -46,3 +46,15 @@ the font files must be `.woff` (not `.woff2`).
 **Cache:** `.cache/logos/` (not in git, kept in CI with `actions/cache`). A logo is fetched again after 30 days; a failed one after 7 days. A failed logo never stops the build. All code is in `src/lib/logos.js`.
 
 **Fair use:** logos only identify the resource. The footer says so and tells owners how to ask for removal.
+
+## 5. Browse by visitor, industry, task, company and tool (2026-12-10)
+
+**Decision (founder):** the site serves 4 audiences equally. The home page shows 4 doors named by need (`/for/<audience>/`).
+One shared list is behind every view: industry, task, "works with" tool and company pages. All of it is in `src/lib/catalog.js`.
+
+**Rules:**
+- A group with 0 entries gets no page, no link and no sitemap line.
+- New entry fields may be missing. Then a door uses the entry types that fit the audience, and a company is found by the publisher name.
+- A company page exists when the company has an entry or an Agent-Ready scan result.
+- "How to add it" steps on a tool page come only from official docs we read (date in `src/lib/tools.js`). If we did not check a tool, the page shows only a link to its docs.
+- Directory search also matches company names, industry and task labels (Arabic and English) and a small synonyms list.

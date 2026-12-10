@@ -1,0 +1,110 @@
+---
+// One company page: who they are, their entries in Diwan, and their Agent-Ready score with proof links.
+// Built for companies with at least one entry or a scan result. Scores come only from the real scan.
+import Base from '../../layouts/Base.astro';
+import Icon from '../Icon.astro';
+import Crumbs from '../Crumbs.astro';
+import EntryCard from '../EntryCard.astro';
+import { getCatalog, sectorIndustry } from '../../lib/catalog.js';
+import { getCompanyLogo } from '../../lib/logos.js';
+import { t, localePath, regionLabel, ariItem } from '../../lib/i18n.js';
+import { companyLd, itemList, breadcrumbs } from '../../lib/seo.js';
+import { clip } from '../../lib/md.js';
+
+interface Props { lang: 'ar' | 'en'; id: string }
+const { lang, id } = Astro.props;
+const L = t(lang);
+const cat = await getCatalog();
+const c = cat.companies.find((x) => x.id === id)!;
+const name = c.name[lang];
+const otherName = c.name[lang === 'ar' ? 'en' : 'ar'];
+const logo = getCompanyLogo(c);
+const scan = c.scan;
+const path = `/company/${c.id}/`;
+const crumbs = [
+  { name: L.home, href: localePath(lang, '/') },
+  { name: L.companies, href: localePath(lang, '/for/leader/') },
+  { name, href: localePath(lang, path) },
+];
+const country = c.country ? regionLabel(c.country, lang) : '';
+const answer = lang === 'ar'
+  ? `${name}${country ? ` (${country})` : ''}: ${c.entries.length ? `لها ${c.entries.length} من الموارد في دليل ديوان` : 'ليست لها موارد في دليل ديوان بعد'}${scan ? `، ودرجتها في مؤشر الجاهزية للوكلاء ${scan.score} من 100 (${L.grades[scan.grade]}، فحص ${cat.scan?.month})` : ''}.`
+  : `${name}${country ? ` (${country})` : ''}: ${c.entries.length ? `${c.entries.length} resource${c.entries.length > 1 ? 's' : ''} in the Diwan directory` : 'no resources in the Diwan directory yet'}${scan ? `, and an Agent-Ready Index score of ${scan.score} out of 100 (${L.grades[scan.grade]}, scan ${cat.scan?.month})` : ''}.`;
+const description = clip(answer);
+const title = lang === 'ar' ? `${name}: الذكاء الاصطناعي والجاهزية للوكلاء` : `${name}: AI resources and agent readiness`;
+const links = [
+  c.website && { href: c.website, icon: 'link', label: L.website },
+  scan?.developer_portal && { href: scan.developer_portal, icon: 'api', label: L.devPortal },
+  c.github && { href: c.github, icon: 'github', label: 'GitHub' },
+  c.huggingface && { href: c.huggingface, icon: 'model', label: L.huggingface },
+].filter(Boolean) as { href: string; icon: string; label: string }[];
+const ld = [companyLd(c, lang), breadcrumbs(crumbs)];
+if (c.entries.length) ld.push(itemList(lang, `${name}: ${L.companyEntries}`, c.entries));
+// Sector: show the industry label when it matches an industry id ("e-commerce" and "ecommerce" both match).
+const ind = sectorIndustry(cat, c.sector);
+const sector = ind ? ind[lang] : c.sector;
+const sectorLink = ind && ind.count > 0 ? localePath(lang, `/industry/${ind.id}/`) : '';
+const note = scan ? (lang === 'ar' ? scan.note_ar || scan.note : scan.note) : '';
+---
+<Base lang={lang} path={path} title={title} description={description} jsonld={ld}>
+  <div class="wrap">
+    <header class="page-head">
+      <Crumbs items={crumbs} label={L.breadcrumbs} />
+      <div class="co-head">
+        {logo
+          ? <span class="co-logo logo-box"><img src={logo.src} alt={name} width="72" height="72" decoding="async" fetchpriority="high" /></span>
+          : <span class="co-logo" aria-hidden="true">{name.slice(0, 1)}</span>}
+        <div>
+          <p class="eyebrow" style="margin:0"><Icon name="building" size={16} /> {L.company}{sector && <> · {sectorLink ? <a href={sectorLink}>{sector}</a> : <span dir="auto">{sector}</span>}</>}</p>
+          <h1 style="margin:0"><bdi>{name}</bdi></h1>
+          {otherName !== name && <p class="muted" style="margin:0"><bdi>{otherName}</bdi></p>}
+        </div>
+      </div>
+      <p class="answer" style="margin-block-start:1rem">{answer}</p>
+      {links.length > 0 && (
+        <ul class="co-links">
+          {links.map((l) => <li><a href={l.href}><Icon name={l.icon} size={18} /> {l.label}</a></li>)}
+        </ul>
+      )}
+    </header>
+
+    <section class="section" aria-labelledby="ari-title" style="padding-block-start:0.5rem">
+      <h2 id="ari-title">{L.agentReady}</h2>
+      {scan ? (
+        <div class="panel">
+          <div class="score-big">
+            <span class={`score-pill g-${scan.grade}`}>{scan.score}</span>
+            <div>
+              <strong>{L.grades[scan.grade]}</strong>
+              <div class="muted">{L.score} / 100 · {L.scanOf} <span class="ltr">{cat.scan?.month}</span></div>
+            </div>
+          </div>
+          {note && <p class="muted" style="margin:0.75rem 0 0">{note}</p>}
+          {scan.items.length > 0 && (
+            <ul class="checks">
+              {scan.items.map((it: any) => (
+                <li>
+                  <span class={`check-dot ${it.status === 'pass' ? 'check-pass' : 'check-fail'}`} aria-hidden="true">{it.status === 'pass' ? '✓' : '–'}</span>
+                  <span><strong>{ariItem(it.id)[lang]}</strong> <span class="sr-only">{it.status === 'pass' ? L.pass : L.fail}</span>{it.evidence && <> · <a href={it.evidence}>{L.proof}</a></>}</span>
+                  <span class="pts">{it.points ?? 0} / {it.max}</span>
+                  {it.status !== 'pass' && ariItem(it.id)[`fix_${lang}`] && <span class="note">{ariItem(it.id)[`fix_${lang}`]}</span>}
+                  {it.status === 'pass' && lang === 'en' && it.note && <span class="note">{it.note}</span>}
+                </li>
+              ))}
+            </ul>
+          )}
+          <p style="margin:1rem 0 0"><a class="link-arrow" href={localePath(lang, '/agent-ready-index/')}>{L.method} <Icon name="arrow" size={18} /></a></p>
+        </div>
+      ) : (
+        <p class="notice"><Icon name="calendar" size={22} /> <span>{L.noScan}</span></p>
+      )}
+    </section>
+
+    <section aria-labelledby="co-entries">
+      <h2 id="co-entries">{L.companyEntries} <span class="muted" style="font-size:0.8em">({c.entries.length})</span></h2>
+      {c.entries.length > 0
+        ? <ul class="cards">{c.entries.map((e) => <EntryCard e={e} lang={lang} />)}</ul>
+        : <p class="muted">{L.noEntriesYet} <a href={localePath(lang, '/about/')}>{L.startContributing}</a></p>}
+    </section>
+  </div>
+</Base>

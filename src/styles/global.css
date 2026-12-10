@@ -84,6 +84,17 @@ main:focus { outline: none; }
 .nav-mobile nav { position: absolute; inset-inline: 0; top: 100%; background: var(--white); border-block-end: 1px solid var(--line); box-shadow: var(--shadow-lift); padding: 0.5rem 1rem 1rem; }
 .nav-mobile li + li { border-block-start: 1px solid var(--line); }
 .nav-mobile a { padding-block: 0.5rem; font-size: 1.05rem; }
+.nav-drop { position: relative; }
+.nav-drop summary { list-style: none; display: flex; align-items: center; gap: 0.3rem; min-height: 44px; padding-inline: 0.8rem; border-radius: 10px; cursor: pointer; font-weight: 500; }
+.nav-drop summary::-webkit-details-marker { display: none; }
+.nav-drop summary:hover, .nav-drop[open] summary { background: var(--emerald-100); color: var(--emerald-800); }
+.nav-drop summary.is-current { color: var(--emerald-700); background: var(--emerald-100); font-weight: 700; }
+.nav-drop[open] summary .icon { transform: rotate(180deg); }
+.nav-drop ul { position: absolute; top: calc(100% + 0.4rem); inset-inline-start: 0; z-index: 60; min-width: 17rem; display: grid !important; gap: 0.1rem; padding: 0.4rem; background: var(--white); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow-lift); }
+.nav-group-title { display: block; padding: 0.6rem 0.8rem 0.2rem; font-size: 0.9rem; font-weight: 700; color: var(--gold-700); }
+.nav-mobile .nav-group ul { padding-inline-start: 0.5rem; }
+.nav-mobile .nav-group li { border: 0; }
+.nav-mobile nav { max-height: calc(100vh - 80px); overflow-y: auto; }
 .motif-strip { height: 6px; background: var(--motif) center / 24px 24px repeat-x, linear-gradient(90deg, var(--emerald-700), var(--teal-600)); opacity: 0.9; }
 @media (min-width: 960px) {
   .nav-desktop { display: block; }
@@ -130,6 +141,8 @@ main:focus { outline: none; }
 @media (min-width: 900px) {
   .hero-grid { grid-template-columns: 1.1fr 1fr; align-items: center; padding-block: 4rem; }
 }
+/* On phones the 4 doors must show early, so the hero picture is hidden there (the text and buttons stay). */
+@media (max-width: 639px) { .hero-visual { display: none; } .hero-grid { padding-block: 2rem 2.75rem; } }
 /* On small screens the text uses the full width, so hide the motif band there. */
 @media (max-width: 899px) { .hero::after { display: none; } }
 
@@ -137,7 +150,55 @@ main:focus { outline: none; }
 .fact-box { background: var(--white); border: 1px solid var(--line); border-inline-start: 5px solid var(--gold-500); border-radius: var(--radius); padding: 1.1rem 1.25rem; box-shadow: var(--shadow); max-width: 75ch; }
 .fact-box h2 { font-size: 1.05rem; margin-block-end: 0.4rem; color: var(--gold-700); }
 .fact-box p { margin: 0; }
-.home-fact { margin-block-start: -1.5rem; position: relative; z-index: 2; }
+.home-fact { margin-block-start: 1.5rem; }
+
+/* ---------- The 4 doors (home) ---------- */
+.doors-section { margin-block-start: -1.5rem; position: relative; z-index: 2; }
+.doors { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.75rem; }
+.door { display: flex; flex-direction: column; gap: 0.35rem; height: 100%; background: var(--white); border: 1px solid var(--line); border-block-start: 4px solid var(--emerald-600); border-radius: var(--radius); padding: 1rem 1.1rem; box-shadow: var(--shadow); text-decoration: none; color: var(--ink); transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s; }
+.door:hover { transform: translateY(-3px); box-shadow: var(--shadow-lift); color: var(--ink); border-color: var(--emerald-600); }
+.door-developer { border-block-start-color: var(--teal-600); }
+.door-researcher { border-block-start-color: var(--gold-500); }
+.door-leader { border-block-start-color: var(--emerald-900); }
+.door-icon { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 12px; background: var(--emerald-100); color: var(--emerald-700); }
+.door-title { font-size: 1.15rem; font-weight: 700; color: var(--emerald-900); line-height: 1.4; }
+.door-desc { color: var(--muted); font-size: 0.93em; line-height: 1.55; flex: 1; }
+.door-count { display: inline-flex; align-items: center; gap: 0.35rem; font-weight: 700; color: var(--emerald-700); font-size: 0.92rem; font-variant-numeric: tabular-nums; }
+@media (min-width: 640px) { .doors { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1040px) { .doors { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+/* ---------- Tiles, logo strip ---------- */
+.tiles { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; }
+.tile { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; min-height: 56px; height: 100%; padding: 0.6rem 0.9rem; background: var(--white); border: 1px solid var(--line); border-radius: 12px; text-decoration: none; color: var(--emerald-900); font-weight: 600; line-height: 1.4; }
+.tile:hover { border-color: var(--emerald-600); background: var(--emerald-100); color: var(--emerald-900); }
+.tile .count { color: var(--muted); font-weight: 500; font-size: 0.85em; font-variant-numeric: tabular-nums; }
+@media (min-width: 700px) { .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 1040px) { .tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.logo-strip { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.75rem; }
+.logo-strip a { display: flex; flex-direction: column; align-items: center; gap: 0.3rem; width: 5.5rem; text-decoration: none; color: var(--muted); font-size: 0.85rem; text-align: center; line-height: 1.3; }
+.logo-strip .logo-box { width: 56px; height: 56px; border-radius: 14px; display: grid; place-items: center; box-shadow: var(--shadow); }
+.logo-strip a:hover .logo-box { border-color: var(--emerald-600); }
+
+/* ---------- Company and door pages ---------- */
+.co-head { display: flex; gap: 1rem; align-items: center; }
+.co-logo { width: 72px; height: 72px; border-radius: 16px; flex: none; display: grid; place-items: center; background: var(--emerald-700); color: #fff; font-size: 1.8rem; font-weight: 700; }
+.co-links { display: flex; flex-wrap: wrap; gap: 0.5rem; list-style: none; margin: 0.75rem 0 0; padding: 0; }
+.co-links a { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 44px; padding-inline: 0.8rem; border: 1px solid var(--line); border-radius: 10px; text-decoration: none; color: var(--emerald-800); background: var(--white); }
+.co-links a:hover { border-color: var(--emerald-600); background: var(--emerald-100); }
+.score-big { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.score-big .score-pill { font-size: 2rem; padding: 0.2rem 0.9rem; border-radius: 12px; }
+.checks { list-style: none; margin: 1rem 0 0; padding: 0; display: grid; gap: 0.5rem; }
+.checks li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0.25rem 0.75rem; align-items: start; padding: 0.7rem 0.9rem; background: var(--white); border: 1px solid var(--line); border-radius: 12px; }
+.checks .pts { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.checks .note { grid-column: 2 / -1; color: var(--muted); font-size: 0.9rem; overflow-wrap: anywhere; }
+.check-dot { width: 1.4rem; height: 1.4rem; border-radius: 50%; display: grid; place-items: center; font-size: 0.8rem; font-weight: 700; margin-block-start: 0.2em; }
+.check-pass { background: var(--emerald-100); color: var(--emerald-700); }
+.check-fail { background: #f3e9e6; color: #8a3b2a; }
+.steps { padding-inline-start: 1.3em; display: grid; gap: 0.6rem; max-width: 75ch; }
+.steps pre { margin: 0.4rem 0 0; padding: 0.6rem 0.8rem; background: var(--emerald-900); color: #e9f4ef; border-radius: 10px; overflow-x: auto; direction: ltr; text-align: left; }
+.steps pre code { background: none; color: inherit; padding: 0; }
+.mini-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; margin-block: 1rem; }
+@media (min-width: 700px) { .mini-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 
 /* ---------- Stats ---------- */
 .stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
@@ -186,6 +247,14 @@ a.stat:hover { transform: translateY(-3px); box-shadow: var(--shadow-lift); bord
 .card p { margin: 0; color: var(--muted); font-size: 0.95em; flex: 1; }
 .card-meta { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; font-size: 0.85rem; color: var(--muted); }
 .card-pub { font-size: 0.85rem; color: var(--muted); }
+.card-pub a { color: var(--emerald-700); text-decoration: none; }
+.card-pub a:hover { text-decoration: underline; }
+.card .card-tech { font-size: 0.85em; flex: none; border-block-start: 1px dashed var(--line); padding-block-start: 0.4rem; }
+.card-chips { gap: 0.3rem; }
+/* Links inside a card sit above the card's full-size link. */
+.card a.over { position: relative; z-index: 1; }
+a.chip-link { text-decoration: none; color: var(--emerald-800); background: var(--emerald-100); min-height: 32px; }
+a.chip-link:hover { background: #cfe7de; color: var(--emerald-900); }
 
 /* ---------- Directory ---------- */
 .type-nav { display: flex; flex-wrap: wrap; gap: 0.5rem; list-style: none; padding: 0; margin: 0 0 1.5rem; }

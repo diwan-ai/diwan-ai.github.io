@@ -64,6 +64,41 @@ export function itemList(lang, name, entries) {
   };
 }
 
+/** A browse page (door, industry, task, tool): CollectionPage with an ItemList inside. */
+export function collectionPage(lang, path, name, description, entries) {
+  const url = absUrl(localePath(lang, path));
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    '@id': `${url}#page`,
+    url,
+    name,
+    description,
+    inLanguage: lang,
+    isPartOf: { '@id': SITE_ID },
+    mainEntity: itemList(lang, name, entries),
+  };
+}
+
+/** A company page: Organization with links to its own website, GitHub and Hugging Face. */
+export function companyLd(c, lang) {
+  const url = absUrl(localePath(lang, `/company/${c.id}/`));
+  const sameAs = [c.website, c.github, c.huggingface].filter(Boolean);
+  const ld = {
+    '@context': 'https://schema.org',
+    '@type': 'Organization',
+    '@id': `${url}#org`,
+    name: c.name[lang],
+    alternateName: c.name[lang === 'ar' ? 'en' : 'ar'] !== c.name[lang] ? c.name[lang === 'ar' ? 'en' : 'ar'] : undefined,
+    url: c.website || url,
+    mainEntityOfPage: url,
+  };
+  if (sameAs.length) ld.sameAs = sameAs;
+  if (c.country) ld.address = { '@type': 'PostalAddress', addressCountry: c.country };
+  if (!ld.alternateName) delete ld.alternateName;
+  return ld;
+}
+
 // Which schema.org type fits each Diwan entry type.
 function schemaType(e) {
   switch (e.type) {

@@ -3,7 +3,8 @@
 import { defineConfig } from 'astro/config';
 import sitemap from '@astrojs/sitemap';
 import { getEntries } from './src/lib/data.js';
-import { syncLogos } from './src/lib/logos.js';
+import { syncLogos, companyLogoEntry } from './src/lib/logos.js';
+import { getCatalog } from './src/lib/catalog.js';
 
 // Fetch the publisher logos before the pages are built (see src/lib/logos.js). Never fails the build.
 const logos = {
@@ -12,7 +13,10 @@ const logos = {
     'astro:config:setup': async ({ command, logger }) => {
       if (command !== 'build' && command !== 'dev') return;
       try {
-        await syncLogos(await getEntries(), logger);
+        // Entry logos and company logos in one run (the run replaces public/logos/).
+        const { companies } = await getCatalog();
+        const extra = companies.map(companyLogoEntry).filter(Boolean);
+        await syncLogos([...(await getEntries()), ...extra], logger);
       } catch (err) {
         logger.warn(`logos skipped: ${err.message}`);
       }

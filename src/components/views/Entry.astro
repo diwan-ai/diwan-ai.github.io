@@ -11,6 +11,7 @@ import { entryLd, breadcrumbs } from '../../lib/seo.js';
 import { entryLead } from '../../lib/content.js';
 import { clip } from '../../lib/md.js';
 import { getLogo } from '../../lib/logos.js';
+import { getCatalog, entryChips, entryDoors } from '../../lib/catalog.js';
 
 interface Props { lang: 'ar' | 'en'; e: any }
 const { lang, e } = Astro.props;
@@ -39,6 +40,12 @@ const share = [
   { name: 'WhatsApp', icon: 'whatsapp', href: `https://wa.me/?text=${enc(`${shareText} ${pageUrl}`)}` },
 ];
 const strings = JSON.stringify({ copied: L.copied });
+const cat = await getCatalog();
+const company = cat.companyOf(e);
+const chips = entryChips(cat, e);
+const chipsOf = (kind: string) => chips.filter((c) => c.kind === kind);
+const doors = entryDoors(cat, e);
+const plainText = e.summary_plain?.[lang];
 ---
 <Base
   lang={lang}
@@ -70,7 +77,12 @@ const strings = JSON.stringify({ copied: L.copied });
     <div class="entry-layout">
       <article class="side-stack">
         <div class="panel">
-          <p class="answer"><strong>{lead}</strong> {e.summary[lang]}</p>
+          {plainText
+            ? <>
+                <p class="answer"><strong>{lead}</strong> {plainText}</p>
+                <p><strong>{L.techSummary}:</strong> {e.summary[lang]}</p>
+              </>
+            : <p class="answer"><strong>{lead}</strong> {e.summary[lang]}</p>}
           <p class="muted" style="margin:0">{L.lastChecked}: <time datetime={e.last_checked}>{fmtDate(e.last_checked)}</time> · {L.source}: <a href={e.url} class="ltr">{e.url.replace(/^https:\/\//, '')}</a></p>
         </div>
 
@@ -78,6 +90,11 @@ const strings = JSON.stringify({ copied: L.copied });
           <h2 id="facts-title" class="sr-only">{L.links}</h2>
           <dl class="facts">
             <div><dt><Icon name="users" size={18} />{L.publisher}</dt><dd>{e.publisher}</dd></div>
+            {company && <div><dt><Icon name="building" size={18} />{L.company}</dt><dd><a href={localePath(lang, `/company/${company.id}/`)}>{company.name[lang]}</a>{company.scan && <> · {L.agentReady}: <span class={`score-pill g-${company.scan.grade}`}>{company.scan.score}</span></>}</dd></div>}
+            {doors.length > 0 && <div><dt><Icon name="door-business" size={18} />{L.audience}</dt><dd><ul class="chips">{doors.map((d) => <li><a class="chip chip-link" href={localePath(lang, `/for/${d.id}/`)}>{d[lang]}</a></li>)}</ul></dd></div>}
+            {chipsOf('industry').length > 0 && <div><dt><Icon name="grid" size={18} />{L.industries}</dt><dd><ul class="chips">{chipsOf('industry').map((c) => <li><a class="chip chip-link" href={localePath(lang, c.href)}>{c[lang]}</a></li>)}</ul></dd></div>}
+            {chipsOf('task').length > 0 && <div><dt><Icon name="skill" size={18} />{L.tasks}</dt><dd><ul class="chips">{chipsOf('task').map((c) => <li><a class="chip chip-link" href={localePath(lang, c.href)}>{c[lang]}</a></li>)}</ul></dd></div>}
+            {chipsOf('works-with').length > 0 && <div><dt><Icon name="plug" size={18} />{L.worksWith}</dt><dd><ul class="chips">{chipsOf('works-with').map((c) => <li><a class="chip chip-link" href={localePath(lang, c.href)}>{c[lang]}</a></li>)}</ul></dd></div>}
             <div><dt><Icon name={e.type} size={18} />{L.type}</dt><dd><a href={localePath(lang, `/type/${e.type}/`)}>{typeLabel(e.type, lang)}</a></dd></div>
             <div><dt><Icon name="check" size={18} />{L.status}</dt><dd>
               <Badge official={e.official} lang={lang} />

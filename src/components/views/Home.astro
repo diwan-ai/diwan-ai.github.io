@@ -7,6 +7,8 @@ import { getEntries, getText, REPO_BLOB } from '../../lib/data.js';
 import { cleanDoc, sections, paragraphs, boldList, inline, plain, clip } from '../../lib/md.js';
 import { t, localePath, countByType, REPO, GITHUB } from '../../lib/i18n.js';
 import { FACT } from '../../lib/content.js';
+import { getCatalog, facetPath } from '../../lib/catalog.js';
+import { getCompanyLogo } from '../../lib/logos.js';
 
 interface Props { lang: 'ar' | 'en' }
 const { lang } = Astro.props;
@@ -28,6 +30,15 @@ const byType = countByType(entries);
 const officialCount = entries.filter((e) => e.official).length;
 const contributeUrl = `${REPO}/blob/main/${lang === 'ar' ? 'CONTRIBUTING.md' : 'CONTRIBUTING.en.md'}`;
 const description = clip(FACT[lang]);
+const cat = await getCatalog();
+const doors = cat.doors;
+const scanCount = cat.scan?.results.length || 0;
+const industries = cat.facets.industry.filter((f) => f.count > 0).sort((a, b) => Number(a.id === 'general') - Number(b.id === 'general') || b.count - a.count);
+const tasks = cat.facets.task.filter((f) => f.count > 0).sort((a, b) => b.count - a.count).slice(0, 10);
+const logoCompanies = cat.companies
+  .filter((c) => c.entries.length > 0)
+  .map((c) => ({ c, logo: getCompanyLogo(c) }))
+  .filter((x) => x.logo);
 ---
 <Base lang={lang} path="/" title={manifesto.title} description={description} mdTwin={localePath(lang, '/about.md')}>
   <section class="hero" aria-labelledby="hero-title">
@@ -62,6 +73,63 @@ const description = clip(FACT[lang]);
       </div>
     </div>
   </section>
+
+  <section class="wrap doors-section" aria-labelledby="doors-title">
+    <h2 id="doors-title" class="sr-only">{L.doorsTitle}</h2>
+    <ul class="doors">
+      {doors.map((d) => (
+        <li>
+          <a class={`door door-${d.id}`} href={localePath(lang, `/for/${d.id}/`)}>
+            <span class="door-icon"><Icon name={`door-${d.id}`} size={26} /></span>
+            <span class="door-title">{d[lang]}</span>
+            <span class="door-desc">{d[`desc_${lang}`]}</span>
+            <span class="door-count">
+              {d.id === 'leader' && scanCount > 0
+                ? <>{scanCount} {L.companies}</>
+                : <>{d.count} {L.entriesWord}</>}
+              <Icon name="arrow" size={16} />
+            </span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  </section>
+
+  {industries.length > 0 && (
+    <section class="section wrap" aria-labelledby="ind-title" style="padding-block-end:1rem">
+      <h2 id="ind-title">{L.browseByIndustry}</h2>
+      <ul class="tiles">
+        {industries.map((f) => (
+          <li><a class="tile" href={localePath(lang, facetPath('industry', f.id))}><span>{f[lang]}</span><span class="count">{f.count}</span></a></li>
+        ))}
+      </ul>
+    </section>
+  )}
+
+  {tasks.length > 0 && (
+    <section class="section wrap" aria-labelledby="task-title" style="padding-block:1rem">
+      <h2 id="task-title">{L.popularTasks}</h2>
+      <ul class="type-nav">
+        {tasks.map((f) => (
+          <li><a href={localePath(lang, facetPath('task', f.id))}>{f[lang]} <span class="count">{f.count}</span></a></li>
+        ))}
+      </ul>
+    </section>
+  )}
+
+  {logoCompanies.length > 0 && (
+    <section class="section wrap" aria-labelledby="co-title" style="padding-block:1rem">
+      <h2 id="co-title">{L.companiesTitle}</h2>
+      <ul class="logo-strip">
+        {logoCompanies.map(({ c, logo }) => (
+          <li><a href={localePath(lang, `/company/${c.id}/`)} title={c.name[lang]}>
+            <span class="logo-box"><img src={logo.src} alt={c.name[lang]} width="48" height="48" loading="lazy" decoding="async" /></span>
+            <span class="logo-name">{c.name[lang]}</span>
+          </a></li>
+        ))}
+      </ul>
+    </section>
+  )}
 
   <div class="wrap">
     <FactBox lang={lang} class="home-fact" />

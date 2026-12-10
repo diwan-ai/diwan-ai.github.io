@@ -14,6 +14,7 @@ const RAW = 'https://raw.githubusercontent.com/diwan-ai';
 // One place for every source: local path (from the parent folder) and remote URL.
 const SOURCES = {
   index: ['diwan/index.json', `${RAW}/diwan/main/index.json`],
+  taxonomy: ['diwan/taxonomy.json', `${RAW}/diwan/main/taxonomy.json`],
   manifesto_ar: ['.github/profile/MANIFESTO.ar.md', `${RAW}/.github/main/profile/MANIFESTO.ar.md`],
   manifesto_en: ['.github/profile/MANIFESTO.en.md', `${RAW}/.github/main/profile/MANIFESTO.en.md`],
   governance_ar: ['.github/GOVERNANCE.md', `${RAW}/.github/main/GOVERNANCE.md`],
@@ -60,10 +61,53 @@ export async function getIndex() {
   return JSON.parse(await getSource('index'));
 }
 
+// New entry fields (audience, industries, tasks, works_with, company, summary_plain) may be missing.
+// We fill safe defaults, so the pages never break and empty groups are simply hidden.
+const LIST_FIELDS = ['audience', 'industries', 'tasks', 'works_with', 'tags', 'regions'];
+function normaliseEntry(e) {
+  const out = { ...e };
+  for (const f of LIST_FIELDS) out[f] = Array.isArray(e[f]) ? e[f] : [];
+  out.company = typeof e.company === 'string' && e.company ? e.company : null;
+  const sp = e.summary_plain;
+  out.summary_plain = sp && (sp.ar || sp.en) ? { ar: sp.ar || sp.en, en: sp.en || sp.ar } : null;
+  return out;
+}
+
+let entriesPromise;
 /** All directory entries, sorted by type then name. */
-export async function getEntries() {
-  const { entries } = await getIndex();
-  return [...entries].sort((a, b) => a.type.localeCompare(b.type) || a.name.localeCompare(b.name));
+export function getEntries() {
+  entriesPromise ??= getIndex().then(({ entries }) =>
+    entries.map(normaliseEntry).sort((a, b) => a.type.localeCompare(b.type) || a.name.localeCompare(b.name)),
+  );
+  return entriesPromise;
+}
+
+const EMPTY_TAXONOMY = { audiences: [], industries: [], tasks: [], works_with: [] };
+let taxonomyPromise;
+/** The fixed lists (audiences, industries, tasks, works_with). index.json first, else taxonomy.json. Never throws. */
+export function getTaxonomy() {
+  taxonomyPromise ??= (async () => {
+    const fromIndex = (await getIndex()).taxonomy;
+    let tax = fromIndex;
+    if (!tax) {
+      try {
+        tax = JSON.parse(await getSource('taxonomy'));
+      } catch (err) {
+        console.warn(`[data] No taxonomy loaded: ${err.message}`);
+        tax = {};
+      }
+    }
+    const out = {};
+    for (const k of Object.keys(EMPTY_TAXONOMY)) out[k] = Array.isArray(tax[k]) ? tax[k].filter((x) => x && x.id) : [];
+    return out;
+  })();
+  return taxonomyPromise;
+}
+
+/** Companies from index.json (may be empty until the data lands). */
+export async function getCompanyList() {
+  const { companies } = await getIndex();
+  return Array.isArray(companies) ? companies.filter((c) => c && c.id) : [];
 }
 
 /** A markdown text, e.g. getText('manifesto', 'ar'). */
@@ -97,6 +141,11 @@ function normaliseScan(raw, file) {
         score,
         grade: gradeOf(score),
         evidence: r.evidence || r.evidence_url || '',
+        developer_portal: r.developer_portal || '',
+        level: r.level || null,
+        items: Array.isArray(r.items) ? r.items : [],
+        note: r.note || '',
+        note_ar: r.note_ar || '',
       };
     })
     .filter((r) => r.name && Number.isFinite(r.score))

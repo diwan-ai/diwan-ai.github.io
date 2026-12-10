@@ -1,19 +1,30 @@
 ---
-// One entry as a card. The data-* attributes feed the optional directory filter.
+// One entry as a card. The data-* attributes feed the optional filters (directory and door pages).
+// Plain summary first when the entry has one, the technical summary under it.
 import Icon from './Icon.astro';
 import Badge from './Badge.astro';
 import { localePath, typeOne, regionLabel } from '../lib/i18n.js';
 import { getLogo } from '../lib/logos.js';
-interface Props { e: any; lang: 'ar' | 'en'; showType?: boolean }
-const { e, lang, showType = true } = Astro.props;
+import { getCatalog, entryChips, searchWords } from '../lib/catalog.js';
+interface Props { e: any; lang: 'ar' | 'en'; showType?: boolean; maxChips?: number }
+const { e, lang, showType = true, maxChips = 3 } = Astro.props;
+const cat = await getCatalog();
 const logo = getLogo(e.id);
-const search = [e.name, e.publisher, e.summary.en, e.summary.ar, ...e.tags, e.type].join(' ').toLowerCase();
+const company = cat.companyOf(e);
+const chips = entryChips(cat, e, ['industry', 'task']).slice(0, maxChips);
+const plainText = e.summary_plain?.[lang];
+const search = [
+  e.name, e.publisher, e.summary.en, e.summary.ar, e.summary_plain?.en, e.summary_plain?.ar,
+  ...e.tags, e.type, typeOne(e.type, 'ar'), typeOne(e.type, 'en'), ...searchWords(cat, e),
+].filter(Boolean).join(' ').toLowerCase();
 ---
 <li
   class="entry-item"
   data-type={e.type}
   data-regions={e.regions.join(' ')}
   data-official={e.official ? '1' : '0'}
+  data-industries={e.industries.join(' ')}
+  data-tasks={e.tasks.join(' ')}
   data-search={search}
 >
   <article class="card reveal">
@@ -23,14 +34,21 @@ const search = [e.name, e.publisher, e.summary.en, e.summary.ar, ...e.tags, e.ty
         : <span class="card-icon"><Icon name={e.type} size={22} /></span>}
       <div>
         <h3><a href={localePath(lang, `/entry/${e.id}/`)}>{e.name}</a></h3>
-        <div class="card-pub">{e.publisher}</div>
+        <div class="card-pub">{company ? <a class="over" href={localePath(lang, `/company/${company.id}/`)}>{company.name[lang]}</a> : e.publisher}</div>
       </div>
     </div>
-    <p>{e.summary[lang]}</p>
+    {plainText
+      ? <><p>{plainText}</p><p class="card-tech">{e.summary[lang]}</p></>
+      : <p>{e.summary[lang]}</p>}
     <div class="card-meta">
       <Badge official={e.official} lang={lang} />
       {showType && <span class="badge badge-type">{typeOne(e.type, lang)}</span>}
       <span class="chip">{e.regions.map((r: string) => regionLabel(r, lang)).join(lang === 'ar' ? '، ' : ', ')}</span>
     </div>
+    {chips.length > 0 && (
+      <ul class="chips card-chips">
+        {chips.map((c) => <li><a class="chip chip-link over" href={localePath(lang, c.href)}>{c[lang]}</a></li>)}
+      </ul>
+    )}
   </article>
 </li>

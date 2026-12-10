@@ -13,6 +13,7 @@ import la700 from '@fontsource/ibm-plex-sans-arabic/files/ibm-plex-sans-arabic-l
 import Icon from '../components/Icon.astro';
 import { t, other, dir, localePath, absUrl, ogLocale, REPO, GITHUB } from '../lib/i18n.js';
 import { ldJson, organization, website } from '../lib/seo.js';
+import { getCatalog } from '../lib/catalog.js';
 
 interface Props {
   lang: 'ar' | 'en';
@@ -37,14 +38,16 @@ const ogImg = absUrl(ogImage);
 const isPng = ogImage.endsWith('.png');
 const preload = lang === 'ar' ? [ar400, ar700] : [la400, la700];
 const allLd = [organization(lang), website(lang), ...jsonld];
-const nav = [
-  { key: 'home', href: '/' },
+// The 4 doors sit in a "For you" menu. It is a <details> element, so it works without JS.
+const { doors } = await getCatalog();
+const navAfter = [
   { key: 'directory', href: '/directory/' },
   { key: 'index', href: '/agent-ready-index/' },
-  { key: 'manifesto', href: '/manifesto/' },
   { key: 'contribute', href: '/about/' },
 ];
-const isActive = (href: string) => (href === '/' ? path === '/' : path.startsWith(href) || (href === '/directory/' && (path.startsWith('/entry/') || path.startsWith('/type/'))));
+const browse = ['/entry/', '/type/', '/industry/', '/task/', '/works-with/', '/company/'];
+const isActive = (href: string) => (href === '/' ? path === '/' : path.startsWith(href) || (href === '/directory/' && browse.some((b) => path.startsWith(b))));
+const inDoors = path.startsWith('/for/');
 ---
 <!doctype html>
 <html lang={lang} dir={dir(lang)}>
@@ -95,7 +98,18 @@ const isActive = (href: string) => (href === '/' ? path === '/' : path.startsWit
         </a>
         <nav class="nav-desktop" aria-label={L.menu}>
           <ul>
-            {nav.map((n) => (
+            <li><a href={localePath(lang, '/')} aria-current={isActive('/') ? 'page' : undefined}>{L.home}</a></li>
+            <li>
+              <details class="nav-drop">
+                <summary class={inDoors ? 'is-current' : undefined}>{L.forYou} <Icon name="chevron" size={16} /></summary>
+                <ul>
+                  {doors.map((d) => (
+                    <li><a href={localePath(lang, `/for/${d.id}/`)} aria-current={path === `/for/${d.id}/` ? 'page' : undefined}><Icon name={`door-${d.id}`} size={18} /> {d[lang]}</a></li>
+                  ))}
+                </ul>
+              </details>
+            </li>
+            {navAfter.map((n) => (
               <li><a href={localePath(lang, n.href)} aria-current={isActive(n.href) ? 'page' : undefined}>{L[n.key]}</a></li>
             ))}
           </ul>
@@ -105,7 +119,16 @@ const isActive = (href: string) => (href === '/' ? path === '/' : path.startsWit
           <summary aria-label={L.menu}><Icon name="menu" size={24} /><span class="sr-only">{L.menu}</span></summary>
           <nav aria-label={L.menu}>
             <ul>
-              {nav.map((n) => (
+              <li><a href={localePath(lang, '/')} aria-current={isActive('/') ? 'page' : undefined}>{L.home}</a></li>
+              <li class="nav-group">
+                <span class="nav-group-title">{L.forYou}</span>
+                <ul>
+                  {doors.map((d) => (
+                    <li><a href={localePath(lang, `/for/${d.id}/`)} aria-current={path === `/for/${d.id}/` ? 'page' : undefined}><Icon name={`door-${d.id}`} size={18} /> {d[lang]}</a></li>
+                  ))}
+                </ul>
+              </li>
+              {navAfter.map((n) => (
                 <li><a href={localePath(lang, n.href)} aria-current={isActive(n.href) ? 'page' : undefined}>{L[n.key]}</a></li>
               ))}
               <li><a href={altUrl} hreflang={o} lang={o}><Icon name="globe" size={18} /> {L.switchLang}</a></li>
