@@ -48,7 +48,7 @@ const others = [...feed.upcoming, ...feed.past].filter((x) => x.id !== e.id).sli
   <div class="wrap">
     <header class="page-head">
       <Crumbs items={crumbs} label={L.breadcrumbs} />
-      <p class="eyebrow"><Icon name="calendar" size={16} /> {kind} · <time datetime={e.starts}>{eventDates(e)}</time>{!upcoming && <> · <span class="chip">{L.ended}</span></>}{title.en && <> · <span class="chip chip-en">{L.inEnglish}</span></>}</p>
+      <p class="eyebrow"><Icon name="calendar" size={16} /> {kind} · <time datetime={e.starts}>{eventDates(e)}</time>{!upcoming && <> · <span class="chip">{L.ended}</span></>}{title.en && <> · <span class="chip chip-en">{L.inEnglish}</span></>}{lang === 'ar' && !title.en && e.ar_machine && <> · <span class="chip chip-en">{L.machineAr}</span></>}</p>
       <h1 lang={title.en ? 'en' : undefined} dir={title.en ? 'ltr' : undefined}>{title.text}</h1>
       <p class="answer" lang={summary.en ? 'en' : undefined} dir={summary.en ? 'ltr' : undefined}>{summary.text}</p>
       <div class="btn-row">

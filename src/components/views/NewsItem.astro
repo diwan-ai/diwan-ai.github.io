@@ -50,7 +50,7 @@ const host = n.url.replace(/^https:\/\//, '').split('/')[0];
   <div class="wrap">
     <header class="page-head">
       <Crumbs items={crumbs} label={L.breadcrumbs} />
-      <p class="eyebrow"><Icon name={n.kind === 'release' ? 'package' : 'building'} size={16} /> {kind} · <time datetime={n.date}>{n.date}</time>{title.en && <> · <span class="chip chip-en">{L.inEnglish}</span></>}</p>
+      <p class="eyebrow"><Icon name={n.kind === 'release' ? 'package' : 'building'} size={16} /> {kind} · <time datetime={n.date}>{n.date}</time>{title.en && <> · <span class="chip chip-en">{L.inEnglish}</span></>}{lang === 'ar' && !title.en && n.ar_machine && <> · <span class="chip chip-en">{L.machineAr}</span></>}</p>
       <h1 lang={title.en ? 'en' : undefined} dir={title.en ? 'ltr' : undefined}>{title.text}</h1>
       <p class="answer" lang={summary.en ? 'en' : undefined} dir={summary.en ? 'ltr' : undefined}>{summary.text}</p>
       <p class="muted">{L.publishedOn}: <time datetime={n.date}>{n.date}</time> · {L.lastChecked}: <time datetime={n.checked}>{n.checked}</time></p>
