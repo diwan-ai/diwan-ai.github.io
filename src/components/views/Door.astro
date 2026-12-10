@@ -39,7 +39,9 @@ const top = results.slice(0, 5).map((r) => ({ r, c: cat.companies.find((c) => c.
 const itemIds = [...new Set(results.flatMap((r) => r.items.map((i: any) => i.id)))];
 const improve = itemIds.map((id) => {
   const rows = results.map((r) => r.items.find((i: any) => i.id === id)).filter(Boolean);
-  return { id, max: rows[0]?.max ?? 0, missing: rows.filter((i: any) => i.status !== 'pass').length, total: rows.length };
+  // A partial item (some points, for example 10 / 30) is counted on its own, not as missing.
+  const partly = rows.filter((i: any) => i.status === 'partial').length;
+  return { id, max: rows[0]?.max ?? 0, missing: rows.filter((i: any) => i.status !== 'pass' && i.status !== 'partial').length, partly, total: rows.length };
 });
 const mostMissed = [...improve].sort((a, b) => b.missing - a.missing)[0];
 
@@ -103,7 +105,7 @@ const description = clip(audience === 'leader' && results.length
                     <li>
                       <strong>{ariItem(it.id)[lang]}</strong> <span class="pts">{it.max}</span>
                       <span class="fix-text">{ariItem(it.id)[`fix_${lang}`]}</span>
-                      <span class="muted fix-miss">{L.missedBy} {it.missing} / {it.total}</span>
+                      <span class="muted fix-miss">{L.missedBy} {it.missing} / {it.total}{it.partly > 0 && <> · {L.partlyAt} {it.partly} / {it.total}</>}</span>
                     </li>
                   ))}
                 </ol>

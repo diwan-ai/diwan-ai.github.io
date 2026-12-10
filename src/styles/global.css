@@ -200,6 +200,7 @@ h1 { font-size: clamp(1.7rem, 1.2rem + 2vw, 2.4rem); }
 .check-dot { width: 1.4rem; height: 1.4rem; border-radius: 50%; display: grid; place-items: center; font-size: 0.8rem; font-weight: 700; margin-block-start: 0.2em; }
 .check-pass { background: var(--emerald-100); color: var(--emerald-700); }
 .check-fail { background: #f3e9e6; color: #8a3b2a; }
+.check-partial { background: var(--gold-100); color: var(--gold-700); }
 .steps { padding-inline-start: 1.3em; display: grid; gap: 0.6rem; max-width: 75ch; }
 .steps pre { margin: 0.4rem 0 0; padding: 0.6rem 0.8rem; background: var(--emerald-900); color: #e9f4ef; border-radius: 10px; overflow-x: auto; direction: ltr; text-align: left; }
 .steps pre code { background: none; color: inherit; padding: 0; }

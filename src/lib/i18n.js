@@ -171,6 +171,7 @@ export const UI = {
     noEntriesYet: 'لا توجد لها موارد في الدليل بعد.',
     pass: 'متحقق',
     fail: 'غير متحقق',
+    partial: 'متحقق جزئيًا',
     proof: 'الدليل',
     devPortal: 'بوابة المطورين',
     huggingface: 'Hugging Face',
@@ -181,6 +182,7 @@ export const UI = {
     howToImprove: 'كيف ترفع درجة شركتك',
     mostMissed: 'الأكثر غيابًا',
     missedBy: 'غير متحقق لدى',
+    partlyAt: 'متحقق جزئيًا لدى',
     allCompanies: 'صفحات الشركات',
     forLeaders: 'موارد تساعدك',
     allIndustries: 'كل القطاعات',
@@ -408,6 +410,7 @@ export const UI = {
     noEntriesYet: 'It has no resources in the directory yet.',
     pass: 'Found',
     fail: 'Not found',
+    partial: 'Partly found',
     proof: 'Proof',
     devPortal: 'Developer portal',
     huggingface: 'Hugging Face',
@@ -418,6 +421,7 @@ export const UI = {
     howToImprove: 'How to raise your score',
     mostMissed: 'Most often missing',
     missedBy: 'Missing at',
+    partlyAt: 'Partly found at',
     allCompanies: 'Company pages',
     forLeaders: 'Resources that help',
     allIndustries: 'All industries',
@@ -562,6 +566,9 @@ export const ARI_ITEMS = {
     en: 'Official MCP server', ar: 'خادم MCP رسمي',
     fix_en: 'Publish an official MCP server. List it in the official MCP Registry under your own domain, or document it on your website.',
     fix_ar: 'انشر خادم MCP رسميًا. أدرجه في سجلّ MCP الرسمي تحت نطاقك الخاص، أو وثّقه في موقعك.',
+    // When the item is partial (a docs-only MCP server: 10 of 30). Same text as the index repo's SCORES files.
+    partial_en: 'Your MCP server only serves the docs. Offer an MCP server that acts on account data (for example orders, payments or invoices) with safe sign-in, to get the full 30 points.',
+    partial_ar: 'يقتصر خادم MCP لديك على التوثيق. وفّر خادم MCP يتعامل مع بيانات الحساب، مثل الطلبات أو المدفوعات أو الفواتير، مع تسجيل دخول آمن لتحصل على 30 نقطة كاملة.',
   },
   api_docs: {
     en: 'Public API docs', ar: 'توثيق API متاح للجميع',
@@ -592,6 +599,14 @@ export const ARI_ITEMS = {
     en: 'Arabic', ar: 'العربية',
     fix_en: 'Offer your developer docs in Arabic, or support Arabic in your API or MCP server.',
     fix_ar: 'وفّر توثيق المطورين بالعربية، أو ادعم العربية في واجهة برمجة التطبيقات أو خادم MCP.',
+    // When the item is partial (Arabic support in the API, no Arabic docs: 5 of 10).
+    partial_en: 'Your docs show the API supports Arabic. Add Arabic developer docs to get the full 10 points.',
+    partial_ar: 'يوضّح توثيقك أن واجهة برمجة التطبيقات (API) تدعم العربية. أضف توثيقًا للمطوّرين بالعربية لتحصل على 10 نقاط كاملة.',
   },
 };
 export const ariItem = (id) => ARI_ITEMS[id] || { en: id, ar: id, fix_en: '', fix_ar: '' };
+/** The fix text for one scan item: the partial text when the item got some points, else the normal fix text. */
+export const ariFix = (it, lang) => {
+  const def = ariItem(it.id);
+  return (it.status === 'partial' && def[`partial_${lang}`]) || def[`fix_${lang}`] || '';
+};

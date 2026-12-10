@@ -11,7 +11,7 @@ import { getFeed } from '../../lib/updates.js';
 import { getCatalog, sectorIndustry } from '../../lib/catalog.js';
 import CoLogo from '../CoLogo.astro';
 import { getCompanyLogo } from '../../lib/logos.js';
-import { t, localePath, regionLabel, ariItem, REPO } from '../../lib/i18n.js';
+import { t, localePath, regionLabel, ariItem, ariFix, REPO } from '../../lib/i18n.js';
 import { companyLd, itemList, breadcrumbs } from '../../lib/seo.js';
 import { clip } from '../../lib/md.js';
 
@@ -92,15 +92,20 @@ const note = scan ? (lang === 'ar' ? scan.note_ar || scan.note : scan.note) : ''
           {note && <p class="muted" style="margin:0.75rem 0 0">{note}</p>}
           {scan.items.length > 0 && (
             <ul class="checks">
-              {scan.items.map((it: any) => (
+              {scan.items.map((it: any) => {
+                // pass = full points, partial = some points (for example 10 / 30), else none.
+                const st = it.status === 'pass' ? 'pass' : it.status === 'partial' ? 'partial' : 'fail';
+                const fix = st !== 'pass' ? ariFix(it, lang) : '';
+                return (
                 <li>
-                  <span class={`check-dot ${it.status === 'pass' ? 'check-pass' : 'check-fail'}`} aria-hidden="true">{it.status === 'pass' ? '✓' : '–'}</span>
-                  <span><strong>{ariItem(it.id)[lang]}</strong> <span class="sr-only">{it.status === 'pass' ? L.pass : L.fail}</span>{it.evidence && <> · <a href={it.evidence}>{L.proof}</a></>}</span>
+                  <span class={`check-dot check-${st}`} aria-hidden="true">{st === 'pass' ? '✓' : st === 'partial' ? '◐' : '–'}</span>
+                  <span><strong>{ariItem(it.id)[lang]}</strong> <span class="sr-only">{L[st]}</span>{it.evidence && <> · <a href={it.evidence}>{L.proof}</a></>}</span>
                   <span class="pts">{it.points ?? 0} / {it.max}</span>
-                  {it.status !== 'pass' && ariItem(it.id)[`fix_${lang}`] && <span class="note">{ariItem(it.id)[`fix_${lang}`]}</span>}
-                  {it.status === 'pass' && lang === 'en' && it.note && <span class="note">{it.note}</span>}
+                  {fix && <span class="note">{fix}</span>}
+                  {st !== 'fail' && lang === 'en' && it.note && <span class="note">{it.note}</span>}
                 </li>
-              ))}
+                );
+              })}
             </ul>
           )}
           <p style="margin:1rem 0 0"><a class="link-arrow" href={localePath(lang, '/agent-ready-index/')}>{L.method} <Icon name="arrow" size={18} /></a></p>
