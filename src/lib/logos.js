@@ -32,8 +32,8 @@ const MAX_REQUESTS = 3; // per entry
 // These entries show the type icon until someone sets `logo` by hand in the data.
 export const DROP = {};
 
-// 'v2': only organisation avatars (no personal photos). Changing it refreshes the cache.
-const sourceKey = (e) => ['v2', e.logo || '', e.repo || '', e.url].join('|');
+// 'v2': only organisation avatars (no personal photos). 'v3': icon-service fallback. Changing it refreshes the cache.
+const sourceKey = (e) => ['v3', e.logo || '', e.repo || '', e.url].join('|');
 
 /** Find, download and resize the logo of every entry. Safe: never throws. */
 export async function syncLogos(entries, log = console) {
@@ -68,7 +68,8 @@ async function syncOne(e, old, log) {
   if (old && old.key === key) {
     const age = now - Date.parse(old.fetched);
     const filesOk = !old.ok || existsSync(join(CACHE, `${e.id}.webp`));
-    if (filesOk && age < (old.ok ? FRESH_DAYS : RETRY_FAILED_DAYS) * DAY) return old;
+    // A failure from a rate limit or a server error (old.retry) is tried again on the next build.
+    if (filesOk && !old.retry && age < (old.ok ? FRESH_DAYS : RETRY_FAILED_DAYS) * DAY) return old;
   }
   const done = (fields) => ({ key, fetched: new Date(now).toISOString().slice(0, 10), ...fields });
   if (DROP[e.id] && !e.logo) return done({ ok: false, source: 'none', reason: `dropped: ${DROP[e.id]}` });
@@ -80,7 +81,9 @@ async function syncOne(e, old, log) {
     return done({ ok: true, source: found.source, from: found.from });
   } catch (err) {
     log.warn?.(`[logos] ${e.id}: ${err.message}`);
-    return done({ ok: false, source: 'none', reason: err.message });
+    // Rate limits (403/429), server errors and timeouts are not real answers: try again next build.
+    const retry = /HTTP (403|429|5\d\d)|timeout|abort|request limit/i.test(err.message);
+    return done({ ok: false, source: 'none', reason: err.message, ...(retry ? { retry: true } : {}) });
   }
 }
 
@@ -149,7 +152,29 @@ async function findLogo(e, budget) {
     return null; // never fall back to the Hugging Face site icon: it is not the publisher's logo
   }
   if (new URL(e.url).hostname === 'huggingface.co') return null;
-  return findFavicon(e.url, budget);
+  return (await findFavicon(e.url, budget)) || (await iconService(e.url, budget));
+}
+
+/**
+ * Many company sites block robots, so we cannot read their icon. Then ask public icon services
+ * for the site's own icon (it is still the company's icon). Too small or default icons are refused by toSquare.
+ */
+async function iconService(pageUrl, budget) {
+  const host = new URL(pageUrl).hostname;
+  for (const from of [
+    `https://www.google.com/s2/favicons?domain=${host}&sz=128`,
+    `https://icons.duckduckgo.com/ip3/${host}.ico`,
+  ]) {
+    if (budget.left <= 0) break;
+    try {
+      const buf = await bytes(await get(from, budget));
+      await toSquare(buf);
+      return { source: 'favicon', from, buf };
+    } catch {
+      // try the next one
+    }
+  }
+  return null;
 }
 
 /** The best icon a page links to, else /favicon.ico. Prefers SVG, then the largest size. */
