@@ -12,8 +12,12 @@
 // 15. every real cover (an item's own share image, /covers/real/) has a credit link to the page it came from
 // 14. no dir="auto" on <p>, <h1>-<h3> or <a> (it picks the direction from the first letter and scrambles mixed text)
 //  9. canonical, hreflang (ar, en, x-default), og:image (absolute) and og:locale on every indexed page
+// 16. the og:image file exists in dist/ and is 1200x630 (the size we tell the share cards)
+// 17. heading order: a heading never skips a level going down (h1 then h3 confuses screen readers)
+// 18. JSON-LD required fields: Country name, Dataset name/license, Organization name/url on company pages
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { join, relative } from 'node:path';
+import { open } from 'node:fs/promises';
 
 const DIST = join(process.cwd(), 'dist');
 const SITE = 'https://diwan-ai.github.io';
@@ -54,7 +58,35 @@ function exists(path) {
 
 const text = (html) => html.replace(/<script[\s\S]*?<\/script>/g, ' ').replace(/<style[\s\S]*?<\/style>/g, ' ').replace(/<[^>]+>/g, ' ');
 const decode = (s) => s.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
-const attr = (tag, name) => tag.match(new RegExp(`\\s${name}="([^"]*)"`))?.[1];
+// A bare attribute (Astro writes alt="" as just `alt`) counts as an empty value.
+const attr = (tag, name) => tag.match(new RegExp(`\\s${name}="([^"]*)"`))?.[1] ?? (new RegExp(`\\s${name}(?=[\\s/>])`).test(tag) ? '' : undefined);
+
+/** Width and height of a PNG, JPEG or WebP file (reads only the first bytes). */
+const sizeCache = new Map();
+async function imageSize(file) {
+  if (sizeCache.has(file)) return sizeCache.get(file);
+  const fh = await open(file, 'r');
+  const { buffer: b } = await fh.read(Buffer.alloc(65536), 0, 65536, 0);
+  await fh.close();
+  let r = null;
+  if (b.readUInt32BE(0) === 0x89504e47) r = [b.readUInt32BE(16), b.readUInt32BE(20)];
+  else if (b.toString('ascii', 0, 4) === 'RIFF' && b.toString('ascii', 8, 12) === 'WEBP') {
+    const k = b.toString('ascii', 12, 16);
+    if (k === 'VP8X') r = [1 + b.readUIntLE(24, 3), 1 + b.readUIntLE(27, 3)];
+    else if (k === 'VP8 ') r = [b.readUInt16LE(26) & 0x3fff, b.readUInt16LE(28) & 0x3fff];
+    else if (k === 'VP8L') { const v = b.readUInt32LE(21); r = [(v & 0x3fff) + 1, ((v >> 14) & 0x3fff) + 1]; }
+  } else if (b[0] === 0xff && b[1] === 0xd8) {
+    let i = 2;
+    while (i < b.length - 9) {
+      if (b[i] !== 0xff) { i++; continue; }
+      const m = b[i + 1];
+      if (m >= 0xc0 && m <= 0xc3) { r = [b.readUInt16BE(i + 7), b.readUInt16BE(i + 5)]; break; }
+      i += 2 + b.readUInt16BE(i + 2);
+    }
+  }
+  sizeCache.set(file, r);
+  return r;
+}
 
 const titles = new Map();
 const descs = new Map();
@@ -127,7 +159,7 @@ for (const f of pages) {
   if (/^(\/en)?\/updates\/[^/]+\/$/.test(url)) {
     const na = lds.find((x) => x['@type'] === 'NewsArticle');
     if (!na) fail(url, 'no NewsArticle JSON-LD');
-    else for (const k of ['headline', 'datePublished', 'publisher', 'isBasedOn']) if (!na[k]) fail(url, `NewsArticle JSON-LD has no ${k}`);
+    else for (const k of ['headline', 'datePublished', 'publisher', 'isBasedOn', 'image']) if (!na[k]) fail(url, `NewsArticle JSON-LD has no ${k}`);
   }
 
   // 12. RSS link in the head
@@ -140,6 +172,42 @@ for (const f of pages) {
     if (!/<meta property="og:image" content="https:\/\//.test(html)) fail(url, 'og:image is not absolute');
     if (!html.includes('property="og:locale"')) fail(url, 'no og:locale');
     if (!html.includes('name="twitter:card"')) fail(url, 'no twitter:card');
+    // 16. the share image file is there and has the right size
+    const og = html.match(/<meta property="og:image" content="([^"]+)"/)?.[1] || '';
+    if (og.startsWith(SITE)) {
+      const p = og.slice(SITE.length);
+      if (!fileSet.has(p)) fail(url, `og:image file missing: ${p}`);
+      else {
+        const wh = await imageSize(join(DIST, p));
+        if (!wh || wh[0] !== 1200 || wh[1] !== 630) fail(url, `og:image is ${wh ? wh.join('x') : 'unknown size'}, not 1200x630: ${p}`);
+      }
+    }
+  }
+
+  // 17. heading order (no skipped level going down)
+  {
+    let prev = 0;
+    for (const m of html.matchAll(/<h([1-6])[\s>]/g)) {
+      const n = Number(m[1]);
+      if (prev && n > prev + 1) { fail(url, `heading order: <h${n}> after <h${prev}>`); break; }
+      prev = n;
+    }
+  }
+
+  // 18. JSON-LD required fields
+  const walkLd = function* (o) {
+    if (Array.isArray(o)) for (const v of o) yield* walkLd(v);
+    else if (o && typeof o === 'object') { yield o; for (const v of Object.values(o)) yield* walkLd(v); }
+  };
+  for (const o of walkLd(lds)) {
+    const t = o['@type'];
+    if (t === 'Country' && !o.name) fail(url, 'Country JSON-LD has no name');
+    if (t === 'Dataset') for (const k of ['name', 'license']) if (!o[k]) fail(url, `Dataset JSON-LD has no ${k}`);
+  }
+  if (/^(\/en)?\/company\/[^/]+\/$/.test(url)) {
+    const org = lds.find((x) => x['@type'] === 'Organization');
+    if (!org) fail(url, 'no Organization JSON-LD');
+    else for (const k of ['name', 'url']) if (!org[k]) fail(url, `Organization JSON-LD has no ${k}`);
   }
 
   // 4. company logos in the index table

@@ -65,7 +65,7 @@ const guide = kind === 'works-with' ? toolGuide(id) : null;
             <p class="muted" style="margin:0 0 0.5rem">{L.stepsFrom} ({L.checkedOn} <time datetime={guide.checked}>{guide.checked}</time>):</p>
             <ol class="steps">
               {guide.steps.map((st) => (
-                <li>{st[lang]}{st.code && <pre><code>{st.code}</code></pre>}</li>
+                <li>{st[lang]}{st.code && <pre tabindex="0"><code>{st.code}</code></pre>}</li>
               ))}
             </ol>
           </>
@@ -78,6 +78,8 @@ const guide = kind === 'works-with' ? toolGuide(id) : null;
       </section>
     )}
 
+    {/* Hidden heading so the card titles (h3) follow an h2 (heading order for screen readers). */}
+    <h2 class="sr-only">{L.entries} ({items.length})</h2>
     <ul class="cards">
       {items.map((e) => <EntryCard e={e} lang={lang} />)}
     </ul>

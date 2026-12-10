@@ -233,7 +233,7 @@ export function eventLd(e, lang, { name, description, organizer }) {
 }
 
 /** One news or release page: schema.org NewsArticle. */
-export function newsLd(n, lang, { headline, description, about }) {
+export function newsLd(n, lang, { headline, description, about, image }) {
   const url = absUrl(localePath(lang, `/updates/${n.id}/`));
   return {
     '@context': 'https://schema.org',
@@ -246,7 +246,7 @@ export function newsLd(n, lang, { headline, description, about }) {
     inLanguage: lang,
     url,
     mainEntityOfPage: url,
-    image: absUrl('/img/banner-pattern.jpg'),
+    image: absUrl(image || '/img/og-default.jpg'), // the item's own share image when we have one
     author: { '@id': ORG_ID },
     publisher: { '@id': ORG_ID },
     isBasedOn: n.url,

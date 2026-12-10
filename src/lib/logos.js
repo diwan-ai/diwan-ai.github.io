@@ -349,6 +349,8 @@ export function companyLogoEntry(c) {
  * Order: its own logo (set by hand or its GitHub org), then the logo of one of its entries, then its site icon.
  */
 export function getCompanyLogo(c) {
+  // Diwan itself: our own logo from public/img (the logo fetch finds none for it).
+  if (c.id === 'diwan') return { src: '/img/logo-180.png', source: 'own' };
   const own = getLogo(`co-${c.id}`);
   if (own && own.source !== 'favicon') return own;
   for (const e of c.entries || []) {

@@ -25,7 +25,7 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; scroll-padding-top: 84px; } /* in-page links (#id) land below the sticky header */
 body {
   margin: 0;
   font-family: var(--font);
@@ -147,6 +147,7 @@ h1 { font-size: clamp(1.7rem, 1.2rem + 2vw, 2.4rem); }
 .hero p { color: #dcefe7; max-width: 60ch; }
 .hero .eyebrow { color: var(--gold-500); }
 .hero-visual { position: relative; border-radius: 18px; overflow: hidden; box-shadow: 0 20px 50px rgb(0 0 0 / 30%); aspect-ratio: 2 / 1; background: var(--emerald-800); }
+.hero-visual picture { display: block; height: 100%; }
 .hero-visual img { width: 100%; height: 100%; object-fit: cover; }
 .hero-nodes { position: absolute; inset: 0; width: 100%; height: 100%; }
 .hero-nodes circle { fill: var(--gold-500); filter: drop-shadow(0 0 6px rgb(201 162 75 / 90%)); transform-box: fill-box; transform-origin: center; }
@@ -203,13 +204,14 @@ h1 { font-size: clamp(1.7rem, 1.2rem + 2vw, 2.4rem); }
 .score-big .score-pill { font-size: 2rem; padding: 0.2rem 0.9rem; border-radius: 12px; }
 .checks { list-style: none; margin: 1rem 0 0; padding: 0; display: grid; gap: 0.5rem; }
 .checks li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0.25rem 0.75rem; align-items: start; padding: 0.7rem 0.9rem; background: var(--white); border: 1px solid var(--line); border-radius: 12px; }
+.checks .proof { white-space: nowrap; } /* the dot moves to the next line with its link */
 .checks .pts { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .checks .note { grid-column: 2 / -1; color: var(--muted); font-size: 0.9rem; overflow-wrap: anywhere; }
 .check-dot { width: 1.4rem; height: 1.4rem; border-radius: 50%; display: grid; place-items: center; font-size: 0.8rem; font-weight: 700; margin-block-start: 0.2em; }
 .check-pass { background: var(--emerald-100); color: var(--emerald-700); }
 .check-fail { background: #f3e9e6; color: #8a3b2a; }
 .check-partial { background: var(--gold-100); color: var(--gold-700); }
-.steps { padding-inline-start: 1.3em; display: grid; gap: 0.6rem; max-width: 75ch; }
+.steps { padding-inline-start: 1.3em; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.6rem; max-width: 75ch; } /* minmax(0,...) lets a long <pre> scroll instead of widening the page */
 .steps pre { margin: 0.4rem 0 0; padding: 0.6rem 0.8rem; background: var(--emerald-900); color: #e9f4ef; border-radius: 10px; overflow-x: auto; direction: ltr; text-align: left; }
 .steps pre code { background: none; color: inherit; padding: 0; }
 .mini-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; margin-block: 1rem; }
@@ -286,13 +288,16 @@ a.chip-link:hover { background: #cfe7de; color: var(--emerald-900); }
 .crumbs li { display: inline-flex; align-items: center; gap: 0.25rem; }
 .crumbs li + li::before { content: '/'; color: #a49c88; padding-inline: 0.25rem; }
 .crumbs a { display: inline-flex; align-items: center; min-height: 44px; }
+/* The current page is the h1 too, so a long name stays on one line and ends with … (no lone '/' line on phones). */
+.crumbs li:last-child { flex: 1 1 0; min-width: 0; }
+.crumbs [aria-current] { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .entry-head { display: flex; gap: 1rem; align-items: flex-start; }
 .entry-icon { width: 56px; height: 56px; display: grid; place-items: center; border-radius: 14px; background: var(--emerald-700); color: #fff; flex: none; }
 /* A publisher logo in place of the type icon: a rounded white square with a light border. */
 .logo-box { background: var(--white); border: 1px solid var(--line); overflow: hidden; }
 .logo-box img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .entry-head h1 { margin-block-end: 0.4rem; overflow-wrap: anywhere; }
-.entry-layout { display: grid; gap: 1.5rem; padding-block-end: 3rem; }
+.entry-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; padding-block-end: 3rem; }
 @media (min-width: 900px) { .entry-layout { grid-template-columns: minmax(0, 1fr) 20rem; align-items: start; } }
 .panel { background: var(--white); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.25rem; box-shadow: var(--shadow); }
 .facts { margin: 0; display: grid; gap: 0; }
@@ -304,7 +309,7 @@ a.chip-link:hover { background: #cfe7de; color: var(--emerald-900); }
 .share { display: flex; flex-wrap: wrap; gap: 0.5rem; list-style: none; margin: 0; padding: 0; }
 .share a { display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; min-width: 44px; min-height: 44px; padding-inline: 0.8rem; border: 1px solid var(--line); border-radius: 10px; color: var(--emerald-800); text-decoration: none; font-size: 0.92rem; }
 .share a:hover { border-color: var(--emerald-600); background: var(--emerald-100); }
-.side-stack { display: grid; gap: 1rem; }
+.side-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
 .cite { font-size: 0.9rem; color: var(--muted); border-block-start: 1px solid var(--line); padding-block-start: 0.75rem; margin-block-start: 1rem; }
 
 /* ---------- Tables (become cards on small screens) ---------- */
@@ -343,6 +348,7 @@ tbody tr:last-child td { border-block-end: 0; }
 .cta h2 { color: #fff; }
 .cta p { max-width: 60ch; }
 .cta-img { aspect-ratio: 2 / 1; }
+.cta-img picture { display: block; height: 100%; }
 .cta-img img { width: 100%; height: 100%; object-fit: cover; }
 @media (min-width: 900px) { .cta { grid-template-columns: 1.2fr 1fr; align-items: stretch; } .cta-img { aspect-ratio: auto; } .cta-body { padding: 2.5rem; } }
 
@@ -487,7 +493,7 @@ a.chip-link { min-height: 26px; }
 .entry-pub a { font-weight: 700; text-decoration: none; }
 .entry-lead .answer { margin-block-end: 0.75rem; }
 .entry-tech { color: var(--muted); max-width: 70ch; }
-.entry-src { font-size: 0.9rem; margin: 0; }
+.entry-src { font-size: 0.9rem; margin: 0; overflow-wrap: anywhere; } /* long source URLs wrap on phones */
 .facts-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1rem; }
 .facts-grid > div { grid-template-columns: 1fr; gap: 0.1rem; }
 .facts-grid dt { font-size: 0.85rem; }

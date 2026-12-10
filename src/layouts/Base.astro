@@ -28,7 +28,7 @@ interface Props {
   noindex?: boolean;
   mdTwin?: string;
 }
-const { lang, path, title, description, ogImage = '/img/banner-pattern.jpg', ogImageAlt, ogType = 'website', jsonld = [], noindex = false, mdTwin } = Astro.props;
+const { lang, path, title, description, ogImage = '/img/og-default.jpg', ogImageAlt, ogType = 'website', jsonld = [], noindex = false, mdTwin } = Astro.props;
 const L = t(lang);
 const o = other(lang);
 const here = localePath(lang, path);
@@ -38,8 +38,9 @@ const fullTitle = path === '/' ? fitTitle(title, L.siteName).replace(` | ${L.sit
 const metaDesc = fitDesc(description, L.descFill);
 const ogImg = absUrl(ogImage);
 // Share images we draw (og/*.png, covers/*.jpg) are 1200x630; the default banner is 1280x640.
-const isPng = ogImage.endsWith('.png') || ogImage.startsWith('/covers/');
-const preload = lang === 'ar' ? [ar400, ar700] : [la400, la700];
+// Every share image is 1200x630 (check:site checks the real file size).
+// Arabic pages also show many Latin names (products, models), so the Latin regular font is preloaded too: this stops a layout shift when it swaps in.
+const preload = lang === 'ar' ? [ar400, ar700, la400] : [la400, la700];
 const allLd = [organization(lang), website(lang), ...jsonld];
 // Main menu, the same on every page. Each item also lights up on the pages that belong under it.
 const nav = [
@@ -83,8 +84,8 @@ const contributeHref = localePath(lang, '/about/#contribute');
     <meta property="og:description" content={metaDesc} />
     <meta property="og:url" content={canonical} />
     <meta property="og:image" content={ogImg} />
-    <meta property="og:image:width" content={isPng ? '1200' : '1280'} />
-    <meta property="og:image:height" content={isPng ? '630' : '640'} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content={ogImageAlt || L.imageAlt} />
     <meta property="og:locale" content={ogLocale(lang)} />
     <meta property="og:locale:alternate" content={ogLocale(o)} />

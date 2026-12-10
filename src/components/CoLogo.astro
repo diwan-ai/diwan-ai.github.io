@@ -1,13 +1,15 @@
 ---
 // A company logo. When we have no logo, a neutral tile with the first letter of the name (never a broken image).
+// Every place shows the company name next to the logo, so the logo is decorative (empty alt, hidden from screen readers).
+// Pass decorative={false} only where the name is NOT shown in text.
 import { getCompanyLogo } from '../lib/logos.js';
-interface Props { c: any; lang: 'ar' | 'en'; size?: number; class?: string; eager?: boolean }
-const { c, lang, size = 40, class: cls = '', eager = false } = Astro.props;
+interface Props { c: any; lang: 'ar' | 'en'; size?: number; class?: string; eager?: boolean; decorative?: boolean }
+const { c, lang, size = 40, class: cls = '', eager = false, decorative = true } = Astro.props;
 const logo = c ? getCompanyLogo(c) : null;
 const name = c?.name?.[lang] || '';
 const letter = [...name.trim()][0]?.toUpperCase() || '?';
 const style = `width:${size}px;height:${size}px`;
 ---
 {logo
-  ? <span class={`co-mark logo-box ${cls}`.trim()} style={style}><img src={logo.src} alt={name} width={size} height={size} loading={eager ? 'eager' : 'lazy'} decoding="async" /></span>
-  : <span class={`co-mark co-initial ${cls}`.trim()} style={`${style};font-size:${Math.round(size * 0.45)}px`} role="img" aria-label={name}>{letter}</span>}
+  ? <span class={`co-mark logo-box ${cls}`.trim()} style={style}><img src={logo.src} alt={decorative ? '' : name} width={size} height={size} loading={eager ? 'eager' : 'lazy'} decoding="async" /></span>
+  : <span class={`co-mark co-initial ${cls}`.trim()} style={`${style};font-size:${Math.round(size * 0.45)}px`} {...(decorative ? { 'aria-hidden': 'true' } : { role: 'img', 'aria-label': name })}>{letter}</span>}

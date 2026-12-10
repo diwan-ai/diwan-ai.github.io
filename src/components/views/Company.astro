@@ -102,7 +102,7 @@ const note = scan ? (lang === 'ar' ? scan.note_ar || scan.note : scan.note) : ''
                 return (
                 <li>
                   <span class={`check-dot check-${st}`} aria-hidden="true">{st === 'pass' ? '✓' : st === 'partial' ? '◐' : '–'}</span>
-                  <span><strong>{ariItem(it.id)[lang]}</strong> <span class="sr-only">{L[st]}</span>{it.evidence && <> · <a href={it.evidence}>{L.proof}</a></>}</span>
+                  <span><strong>{ariItem(it.id)[lang]}</strong> <span class="sr-only">{L[st]}</span>{it.evidence && <> <span class="proof">· <a href={it.evidence}>{L.proof}</a></span></>}</span>
                   <span class="pts">{it.points ?? 0} / {it.max}</span>
                   {fix && <span class="note">{fix}</span>}
                   {st !== 'fail' && lang === 'en' && it.note && <span class="note">{it.note}</span>}
