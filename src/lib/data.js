@@ -85,7 +85,7 @@ export function gradeOf(score) {
 }
 
 function normaliseScan(raw, file) {
-  const rows = Array.isArray(raw) ? raw : raw.results || raw.organisations || raw.organizations || raw.scores || [];
+  const rows = Array.isArray(raw) ? raw : raw.orgs || raw.results || raw.organisations || raw.organizations || raw.scores || [];
   const results = rows
     .map((r) => {
       const score = Number(r.score ?? r.total ?? r.points);
