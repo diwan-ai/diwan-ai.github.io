@@ -1,7 +1,7 @@
 // Cover images for updates: events, news (releases and company updates), communities and directory digests.
 //
 // Each cover = an AI-generated background (public/img/covers/, one picture per kind, 2 variants)
-// + a text layer drawn at build time with satori (see og.js): kind badge, date, title in the page language,
+// + a layer drawn at build time with satori (see og.js): kind badge, logo, and (share images only, one script only) the title,
 // and the company logo when the item is linked to a company.
 //
 // Files:
@@ -23,7 +23,7 @@ import { getFeed, txt, kindLabel, eventKind, eventDates, eventPlace, digestTitle
 const CACHE = join(process.cwd(), '.cache/covers');
 const PUBLIC = join(process.cwd(), 'public/covers');
 const BG_DIR = join(process.cwd(), 'public/img/covers');
-const VERSION = 'v2'; // change it to redraw every cover
+const VERSION = 'v3'; // change it to redraw every cover
 
 /** Card size (16:9) and share size. */
 export const CARD = { w: 640, h: 360 };
@@ -96,7 +96,13 @@ function coverTree(c, width, height, compact = false) {
   const rtl = c.lang === 'ar' && !c.titleEn;
   const pageRtl = c.lang === 'ar';
   const L = t(c.lang);
+  // The card shows the title in HTML right under the cover, so the small card cover has no title.
+  // satori has no full bidi support: Arabic mixed with Latin words comes out in the wrong order,
+  // so a share image draws the title only when it is in one script.
+  const mixed = /[A-Za-z]/.test(c.title) && /[\u0600-\u06FF]/.test(c.title);
+  const showTitle = !compact && !mixed;
   const title = cut(c.title, 90);
+  const logoBox = showTitle ? 104 : 150;
   const titleSize = title.length > 60 ? 50 : title.length > 36 ? 58 : 66;
   return h('div', { width, height, display: 'flex', fontFamily: 'PlexAr, PlexLa', color: '#fff', backgroundColor: '#0b3d2e' }, [
     { type: 'img', props: { src: bgDataUrl(c.bg), width, height: Math.round(width * 9 / 16) > height ? Math.round(width * 9 / 16) : height, style: { position: 'absolute', top: 0, left: 0, width, height, objectFit: 'cover' } } },
@@ -113,10 +119,10 @@ function coverTree(c, width, height, compact = false) {
       ]),
       h('div', { display: 'flex', flexDirection: 'column', gap: 16 }, [
         h('div', { display: 'flex', flexDirection: 'row', alignItems: 'flex-end', gap: 28 }, [
-          c.logo ? h('div', { display: 'flex', width: 104, height: 104, flexShrink: 0, borderRadius: 22, backgroundColor: '#fff', padding: 8 }, [
-            { type: 'img', props: { src: c.logo, width: 88, height: 88, style: { borderRadius: 14 } } },
+          c.logo ? h('div', { display: 'flex', width: logoBox, height: logoBox, flexShrink: 0, borderRadius: 26, backgroundColor: '#fff', padding: 10 }, [
+            { type: 'img', props: { src: c.logo, width: logoBox - 20, height: logoBox - 20, style: { borderRadius: 16 } } },
           ]) : null,
-          h('div', { display: 'flex', flex: 1, fontSize: titleSize, fontWeight: 700, lineHeight: 1.25, textAlign: rtl ? 'right' : 'left', direction: rtl ? 'rtl' : 'ltr', textShadow: '0 2px 12px rgba(0,0,0,0.5)' }, title),
+          !showTitle ? null : h('div', { display: 'flex', flex: 1, fontSize: titleSize, fontWeight: 700, lineHeight: 1.25, textAlign: rtl ? 'right' : 'left', direction: rtl ? 'rtl' : 'ltr', textShadow: '0 2px 12px rgba(0,0,0,0.5)' }, title),
         ].filter(Boolean)),
         // The card shows the date and place in HTML under the cover, so the small card cover leaves this row out.
         compact ? null : h('div', { display: 'flex', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', fontSize: 28, color: '#e6d6a0' }, [
