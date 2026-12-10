@@ -46,7 +46,7 @@ const mark = { published: '✓', announced: '◐', none: '–' } as Record<strin
             <li>
               <article class="card ct-card">
                 <div class="card-top">
-                  <span class="ct-code" aria-hidden="true">{c.code}</span>
+                  <img class="ct-flag" src={`/flags/${c.id}.svg`} alt="" width="44" height="33" loading="lazy" decoding="async" />
                   <div class="card-title">
                     <h3><a href={localePath(lang, `/country/${c.id}/`)}>{c.name[lang]}</a></h3>
                     <div class="card-pub" lang={lang === 'ar' ? 'en' : 'ar'}>{c.name[lang === 'ar' ? 'en' : 'ar']}</div>
@@ -67,7 +67,7 @@ const mark = { published: '✓', announced: '◐', none: '–' } as Record<strin
 </Base>
 
 <style>
-  .ct-code { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border-radius: 12px; background: var(--emerald-100); color: var(--emerald-800); font-weight: 700; font-size: 0.95rem; letter-spacing: 0.04em; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .ct-flag { width: 44px; height: 33px; flex: none; object-fit: cover; border-radius: 6px; box-shadow: 0 0 0 1px rgba(0,0,0,0.08); }
   .ct-facts { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.2rem; font-size: 0.9rem; color: var(--muted); }
   .ct-s { font-weight: 700; color: var(--ink); }
   .ct-s span { display: inline-block; min-width: 1.1em; text-align: center; }
