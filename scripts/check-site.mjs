@@ -1,0 +1,166 @@
+// Checks the built site in dist/. Run after `npm run build`: `npm run check:site`.
+// It fails (exit 1) when a rule breaks. Rules:
+//  1. every page has exactly one <h1>
+//  2. no internal link points to a page or file that does not exist
+//  3. no Arabic page shows a raw sector id from the data (e-commerce, open-banking, ...)
+//  4. every company row in the index table has a logo <img> or an initial tile
+//  5. the home page has at most 6 <section>s with an <h2>
+//  6. every page has a unique <title> (60 chars at most) and a unique meta description (120-160 chars)
+//  7. every JSON-LD block parses
+//  8. no orphan pages: every page has at least one link from another page
+//  9. canonical, hreflang (ar, en, x-default), og:image (absolute) and og:locale on every indexed page
+import { readdir, readFile, stat } from 'node:fs/promises';
+import { join, relative } from 'node:path';
+
+const DIST = join(process.cwd(), 'dist');
+const SITE = 'https://diwan-ai.github.io';
+const RAW_IDS = ['e-commerce', 'open-banking', 'business-software', 'consumer', 'fintech', 'messaging'];
+const errors = [];
+const warn = [];
+const fail = (page, msg) => errors.push(`${page}: ${msg}`);
+
+async function walk(dir) {
+  const out = [];
+  for (const d of await readdir(dir, { withFileTypes: true })) {
+    const p = join(dir, d.name);
+    if (d.isDirectory()) out.push(...(await walk(p)));
+    else out.push(p);
+  }
+  return out;
+}
+
+const files = await walk(DIST);
+const fileSet = new Set(files.map((f) => '/' + relative(DIST, f).split('\\').join('/')));
+const pages = files.filter((f) => f.endsWith('.html'));
+
+/** URL path of a built html file: dist/a/b/index.html -> /a/b/ */
+const urlOf = (f) => {
+  const r = '/' + relative(DIST, f).split('\\').join('/');
+  return r.endsWith('/index.html') ? r.slice(0, -'index.html'.length) : r;
+};
+
+/** Does an internal path exist in dist/? */
+function exists(path) {
+  const clean = decodeURI(path.split('#')[0].split('?')[0]);
+  if (!clean) return true;
+  if (fileSet.has(clean)) return true;
+  if (clean.endsWith('/') && fileSet.has(clean + 'index.html')) return true;
+  if (fileSet.has(clean + '/index.html')) return true;
+  return false;
+}
+
+const text = (html) => html.replace(/<script[\s\S]*?<\/script>/g, ' ').replace(/<style[\s\S]*?<\/style>/g, ' ').replace(/<[^>]+>/g, ' ');
+const decode = (s) => s.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+const attr = (tag, name) => tag.match(new RegExp(`\\s${name}="([^"]*)"`))?.[1];
+
+const titles = new Map();
+const descs = new Map();
+const inbound = new Map();
+const pageUrls = [];
+
+for (const f of pages) {
+  const html = await readFile(f, 'utf8');
+  const url = urlOf(f);
+  const is404 = url.startsWith('/404') || url.startsWith('/en/404');
+  const noindex = /<meta name="robots" content="noindex"/.test(html);
+  if (!is404) pageUrls.push(url);
+
+  // 1. one h1
+  const h1 = (html.match(/<h1[\s>]/g) || []).length;
+  if (h1 !== 1) fail(url, `${h1} <h1> elements`);
+
+  // 2. internal links
+  for (const m of html.matchAll(/<a\b[^>]*\shref="([^"]+)"/g)) {
+    const href = m[1].replace(/&amp;/g, '&');
+    let path = null;
+    if (href.startsWith('/')) path = href;
+    else if (href.startsWith(SITE)) path = href.slice(SITE.length) || '/';
+    if (!path || path.startsWith('//')) continue;
+    if (!exists(path)) fail(url, `broken link ${href}`);
+    const target = path.split('#')[0].split('?')[0];
+    if (target !== url) {
+      if (!inbound.has(target)) inbound.set(target, new Set());
+      inbound.get(target).add(url);
+    }
+  }
+
+  const lang = html.match(/<html[^>]*\slang="([a-z]+)"/)?.[1];
+  // 3. raw ids on Arabic pages (visible text only)
+  if (lang === 'ar') {
+    const body = text(html.split('<body')[1] || '');
+    for (const id of RAW_IDS) {
+      if (new RegExp(`(^|[^a-z-])${id}([^a-z-]|$)`, 'i').test(body)) fail(url, `raw id "${id}" in Arabic text`);
+    }
+  }
+
+  // 6. title and description
+  if (!is404) {
+    const title = decode(html.match(/<title>([^<]*)<\/title>/)?.[1] || '');
+    const desc = decode(html.match(/<meta name="description" content="([^"]*)"/)?.[1] || '');
+    if (!title) fail(url, 'no <title>');
+    if ([...title].length > 60) fail(url, `title is ${[...title].length} chars (max 60): ${title}`);
+    if ([...desc].length < 120 || [...desc].length > 160) fail(url, `description is ${[...desc].length} chars (120-160)`);
+    if (titles.has(title)) fail(url, `same title as ${titles.get(title)}`);
+    else titles.set(title, url);
+    if (descs.has(desc)) fail(url, `same description as ${descs.get(desc)}`);
+    else descs.set(desc, url);
+  }
+
+  // 7. JSON-LD parses
+  for (const m of html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)) {
+    try { JSON.parse(m[1]); } catch (err) { fail(url, `JSON-LD does not parse: ${err.message}`); }
+  }
+
+  // 9. head tags
+  if (!is404 && !noindex) {
+    if (!/<link rel="canonical" href="https:\/\//.test(html)) fail(url, 'no absolute canonical');
+    for (const h of ['ar', 'en', 'x-default']) if (!html.includes(`hreflang="${h}"`)) fail(url, `no hreflang ${h}`);
+    if (!/<meta property="og:image" content="https:\/\//.test(html)) fail(url, 'og:image is not absolute');
+    if (!html.includes('property="og:locale"')) fail(url, 'no og:locale');
+    if (!html.includes('name="twitter:card"')) fail(url, 'no twitter:card');
+  }
+
+  // 4. company logos in the index table
+  if (url === '/agent-ready-index/' || url === '/en/agent-ready-index/') {
+    const table = html.match(/<table>\s*<caption[\s\S]*?<\/table>/)?.[0] || '';
+    const rows = [...table.matchAll(/<tr>([\s\S]*?)<\/tr>/g)].map((m) => m[1]).filter((r) => r.includes('<td'));
+    if (!rows.length) fail(url, 'no rows in the index table');
+    rows.forEach((r, i) => {
+      if (!/<img\b/.test(r) && !/co-initial/.test(r)) fail(url, `index row ${i + 1} has no logo or initial tile`);
+    });
+  }
+
+  // 5. home sections
+  if (url === '/' || url === '/en/') {
+    const sections = [...html.matchAll(/<section\b[\s\S]*?<\/section>/g)].filter((m) => /<h2[\s>]/.test(m[0])).length;
+    if (sections > 6) fail(url, `${sections} sections with an h2 (max 6)`);
+  }
+
+  // images need alt, width and height
+  for (const m of html.matchAll(/<img\b[^>]*>/g)) {
+    if (attr(m[0], 'alt') === undefined) fail(url, `img without alt: ${m[0].slice(0, 80)}`);
+    if (!attr(m[0], 'width') || !attr(m[0], 'height')) fail(url, `img without width/height: ${m[0].slice(0, 80)}`);
+  }
+}
+
+// 8. orphan pages (the home pages are the roots)
+for (const url of pageUrls) {
+  if (url === '/' || url === '/en/') continue;
+  const from = inbound.get(url);
+  if (!from || from.size === 0) fail(url, 'orphan page (no link from another page)');
+}
+
+// Counts by kind, for the report.
+const kinds = {};
+for (const url of pageUrls) {
+  const k = url.replace(/^\/en\//, '/').split('/')[1] || 'home';
+  kinds[k] = (kinds[k] || 0) + 1;
+}
+console.log(`Pages: ${pageUrls.length}`);
+console.log(Object.entries(kinds).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', '));
+if (warn.length) console.log(warn.join('\n'));
+if (errors.length) {
+  console.error(`\n${errors.length} problem(s):\n` + errors.slice(0, 200).join('\n'));
+  process.exit(1);
+}
+console.log('check:site passed');

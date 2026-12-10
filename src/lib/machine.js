@@ -54,6 +54,10 @@ Entries in the directory right now: ${entries.length} (the number grows; read /i
 - [FAQ](${abs('/en/faq.md')}): short answers about Diwan, the official label, the Agent-Ready Index and the MCP server
 - [Directory](${abs('/en/directory.md')}): every entry, grouped by type, with links
 - [Agent-Ready Index](${abs('/en/agent-ready-index.md')}): what the index is, the scoring method and the latest scores
+- [Industries hub](${abs('/en/industry/')}) ([markdown](${abs('/en/industry.md')})): every industry and every task, with counts
+- [Companies hub](${abs('/en/company/')}) ([markdown](${abs('/en/company.md')})): every company with its resources and Agent-Ready score
+- [Tasks hub](${abs('/en/task/')}): every task, with counts
+- [Tools hub](${abs('/en/works-with/')}): resources by the AI tool they work with
 
 ## Arabic versions (markdown)
 
@@ -61,6 +65,8 @@ Entries in the directory right now: ${entries.length} (the number grows; read /i
 - [الأسئلة الشائعة](${abs('/faq.md')})
 - [الدليل](${abs('/directory.md')})
 - [مؤشر الجاهزية للوكلاء](${abs('/agent-ready-index.md')})
+- [القطاعات والمهام](${abs('/industry.md')})
+- [الشركات](${abs('/company.md')})
 
 ## Data
 
@@ -185,4 +191,48 @@ export async function doorMd(audience, lang) {
     for (const e of d.items) out.push(entryMd(e, lang), '');
   }
   return out.join('\n');
+}
+
+/** Markdown twin of the industries hub: every industry and every task with counts and links. */
+export async function industriesMd(lang) {
+  const cat = await getCatalog();
+  const L = t(lang);
+  const live = (k) => cat.facets[k].filter((f) => f.count > 0).sort((a, b) => Number(a.id === 'general') - Number(b.id === 'general') || b.count - a.count);
+  const line = (f) => `- [${f[lang]}](${abs(localePath(lang, facetPath(f.kind, f.id)))}): ${f.count} ${L.entriesWord}`;
+  return [
+    `# ${L.industriesHubTitle}`,
+    '',
+    L.industriesHubLead,
+    '',
+    `## ${L.industries}`,
+    '',
+    ...live('industry').map(line),
+    '',
+    `## ${L.tasks}`,
+    '',
+    ...live('task').map(line),
+    '',
+    `## ${L.worksWith}`,
+    '',
+    ...live('works-with').map(line),
+    '',
+  ].join('\n');
+}
+
+/** Markdown twin of the companies hub. */
+export async function companiesMd(lang) {
+  const cat = await getCatalog();
+  const L = t(lang);
+  return [
+    `# ${L.companiesHubTitle}`,
+    '',
+    L.companiesHubLead,
+    '',
+    ...cat.companies.map((c) => {
+      const bits = [c.country && regionLabel(c.country, lang), `${c.entries.length} ${L.ofEntries}`];
+      if (c.scan) bits.push(`${L.agentReady}: ${c.scan.score}/100`);
+      return `- [${c.name[lang]}](${abs(localePath(lang, `/company/${c.id}/`))}): ${bits.filter(Boolean).join(' · ')}`;
+    }),
+    '',
+  ].join('\n');
 }

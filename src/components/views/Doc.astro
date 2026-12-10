@@ -2,6 +2,7 @@
 // A full text page from a repo markdown file (manifesto, governance).
 import Base from '../../layouts/Base.astro';
 import Icon from '../Icon.astro';
+import Crumbs from '../Crumbs.astro';
 import { getText, REPO_BLOB } from '../../lib/data.js';
 import { cleanDoc, sections, paragraphs, render, plain, clip } from '../../lib/md.js';
 import { t, localePath } from '../../lib/i18n.js';
@@ -29,6 +30,7 @@ const ld = {
 <Base lang={lang} path={path} title={doc.title} description={description} ogType="article" jsonld={[ld, breadcrumbs(crumbs)]}>
   <div class="wrap">
     <article class="page-head prose">
+      <Crumbs items={crumbs} label={L.breadcrumbs} />
       <p class="eyebrow"><Icon name="star" size={16} /> {L[name]}</p>
       <h1>{doc.title}</h1>
       <div set:html={render(doc.body)} />

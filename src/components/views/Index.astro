@@ -7,6 +7,9 @@ import { getText, getLatestScan, getTargets, REPO_BLOB } from '../../lib/data.js
 import { cleanDoc, sections, render, plain, clip } from '../../lib/md.js';
 import { t, localePath, regionLabel } from '../../lib/i18n.js';
 import { breadcrumbs } from '../../lib/seo.js';
+import { getCatalog, sectorLabel } from '../../lib/catalog.js';
+import PageHead from '../PageHead.astro';
+import CoLogo from '../CoLogo.astro';
 
 interface Props { lang: 'ar' | 'en' }
 const { lang } = Astro.props;
@@ -16,8 +19,12 @@ const rs = sections(readme.body);
 const method = cleanDoc(await getText('method', lang), REPO_BLOB.ari);
 const scan = await getLatestScan();
 const targets = scan ? [] : await getTargets();
-// Show the README sections except "Status": the status is shown from real data below.
-const shown = rs.list.slice(0, 3);
+// README sections: "Why it matters" (first paragraph only) and "What we commit to".
+// "What we measure" is left out: the method below shows the same points in full. "Status" comes from real data.
+const why = rs.list[0];
+const commit = rs.list[2];
+const cat = await getCatalog();
+const companyOf = (r: any) => cat.companies.find((c) => c.scan === r);
 const path = '/agent-ready-index/';
 const crumbs = [{ name: L.home, href: localePath(lang, '/') }, { name: L.index, href: localePath(lang, path) }];
 const description = clip(plain(rs.intro));
@@ -33,34 +40,44 @@ const ld: any[] = [breadcrumbs(crumbs), {
   isAccessibleForFree: true,
   spatialCoverage: 'MENA',
   measurementTechnique: method.title,
+  ...(scan ? {
+    dateModified: scan.date || undefined,
+    temporalCoverage: scan.month,
+    variableMeasured: 'Agent-Ready score (0-100)',
+    distribution: [{
+      '@type': 'DataDownload',
+      encodingFormat: 'application/json',
+      contentUrl: `https://raw.githubusercontent.com/diwan-ai/agent-ready-index/main/data/scans/${scan.file}`,
+    }],
+  } : {}),
 }];
 ---
 <Base lang={lang} path={path} title={readme.title} description={description} mdTwin={localePath(lang, '/agent-ready-index.md')} jsonld={ld}>
   <div class="wrap">
-    <header class="page-head">
-      <p class="eyebrow"><Icon name="benchmark" size={16} /> {L.index}</p>
-      <h1>{readme.title}</h1>
-      <p class="answer">{plain(rs.intro)}</p>
-    </header>
+    <PageHead lang={lang} crumbs={crumbs} eyebrow={L.index} icon="benchmark" title={readme.title} lead={plain(rs.intro)} />
 
-    <section class="section" aria-labelledby="scores-title" style="padding-block-start:0.5rem">
+    <section class="section section-first" aria-labelledby="scores-title">
       <h2 id="scores-title">{L.scores}</h2>
       {scan ? (
         <>
-          <p class="muted">{L.scanOf}: <span class="ltr">{scan.month}</span></p>
+          <p class="muted">{L.scanOf}: <span class="ltr">{scan.month}</span>{scan.date && <> · {L.lastUpdated}: <time datetime={scan.date}>{scan.date}</time></>}</p>
           <div class="table-wrap">
             <table>
-              <thead><tr><th>{L.org}</th><th>{L.sector}</th><th>{L.country}</th><th>{L.score}</th><th>{L.grade}</th></tr></thead>
+              <caption class="sr-only">{L.scores}: {scan.month}</caption>
+              <thead><tr><th scope="col">{L.org}</th><th scope="col">{L.sector}</th><th scope="col">{L.country}</th><th scope="col">{L.score}</th><th scope="col">{L.grade}</th></tr></thead>
               <tbody>
-                {scan.results.map((r) => (
+                {scan.results.map((r) => {
+                  const c = companyOf(r);
+                  return (
                   <tr>
-                    <td data-label={L.org}>{r.website ? <a href={r.website}>{r.name}</a> : r.name}</td>
-                    <td data-label={L.sector}>{r.sector}</td>
+                    <td data-label={L.org}><span class="org-cell"><CoLogo c={c || { name: { ar: r.name, en: r.name } }} lang={lang} size={32} />{c ? <a href={localePath(lang, `/company/${c.id}/`)}><bdi>{c.name[lang]}</bdi></a> : <bdi>{r.name}</bdi>}</span></td>
+                    <td data-label={L.sector}>{sectorLabel(cat, c?.sector || r.sector, lang)}</td>
                     <td data-label={L.country}>{regionLabel(r.country, lang)}</td>
-                    <td data-label={L.score}><span class={`score-pill g-${r.grade}`}>{r.score}</span>{r.evidence && <> <a href={r.evidence}>{L.evidence.split(' ')[0]}</a></>}</td>
+                    <td data-label={L.score}><span class={`score-pill g-${r.grade}`}>{r.score}</span>{r.evidence && <> <a href={r.evidence}>{L.proofShort}</a></>}</td>
                     <td data-label={L.grade}>{L.grades[r.grade]}</td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -70,7 +87,7 @@ const ld: any[] = [breadcrumbs(crumbs), {
           <p class="notice"><Icon name="calendar" size={22} /> <span>{L.scanComing}</span></p>
           {targets.length > 0 && (
             <>
-              <h3 style="margin-block-start:1.5rem">{L.targets}</h3>
+              <h3>{L.targets}</h3>
               <ul class="chips">
                 {targets.map((tg) => <li class="chip" dir="auto">{tg.name} · {regionLabel(tg.country, lang)}</li>)}
               </ul>
@@ -80,17 +97,24 @@ const ld: any[] = [breadcrumbs(crumbs), {
       )}
     </section>
 
-    {shown.map((s) => (
-      <section class="section prose" style="padding-block:1rem">
-        <h2>{s.title}</h2>
-        <div set:html={render(s.body)} />
+    {why && (
+      <section class="section prose" aria-labelledby="why-title">
+        <h2 id="why-title">{why.title}</h2>
+        <p>{plain(why.body.split(/\n\s*\n/)[0])}</p>
       </section>
-    ))}
+    )}
 
     <section class="section" aria-labelledby="method-title">
       <h2 id="method-title">{method.title}</h2>
-      <div class="prose" style="max-width:none" set:html={render(method.body.replace(/^##\s/gm, '### '))} />
+      <div class="prose" style="max-width:none" set:html={render(method.body.replace(/^##\s/gm, '### ')).replace(/<th>/g, '<th scope="col">')} />
       <p><a class="link-arrow" href={ghUrl}><Icon name="github" size={18} /> {L.readOnGithub}</a></p>
     </section>
+
+    {commit && (
+      <section class="section prose" aria-labelledby="commit-title">
+        <h2 id="commit-title">{commit.title}</h2>
+        <div set:html={render(commit.body)} />
+      </section>
+    )}
   </div>
 </Base>

@@ -11,7 +11,8 @@
     "dev": "astro dev",
     "build": "astro build",
     "build:remote": "DIWAN_REMOTE=1 astro build",
-    "preview": "astro preview"
+    "preview": "astro preview",
+    "check:site": "node scripts/check-site.mjs"
   },
   "dependencies": {
     "@astrojs/sitemap": "3.7.7",

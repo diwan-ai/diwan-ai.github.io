@@ -1,54 +1,52 @@
 ---
-// One entry as a card. The data-* attributes feed the optional filters (directory and door pages).
-// Plain summary first when the entry has one, the technical summary under it.
+// One entry as a card: logo, name, publisher, one short summary (3 lines at most) and at most 3 chips:
+// type, official or community, first industry. The data-* attributes feed the filter panel.
 import Icon from './Icon.astro';
-import Badge from './Badge.astro';
-import { localePath, typeOne, regionLabel } from '../lib/i18n.js';
+import { t, localePath, typeOne, typeLabel } from '../lib/i18n.js';
 import { getLogo } from '../lib/logos.js';
 import { getCatalog, entryChips, searchWords } from '../lib/catalog.js';
-interface Props { e: any; lang: 'ar' | 'en'; showType?: boolean; maxChips?: number }
-const { e, lang, showType = true, maxChips = 3 } = Astro.props;
+interface Props { e: any; lang: 'ar' | 'en'; showType?: boolean }
+const { e, lang, showType = true } = Astro.props;
+const L = t(lang);
 const cat = await getCatalog();
 const logo = getLogo(e.id);
 const company = cat.companyOf(e);
-const chips = entryChips(cat, e, ['industry', 'task']).slice(0, maxChips);
-const plainText = e.summary_plain?.[lang];
+const industry = entryChips(cat, e, ['industry'])[0];
+const text = e.summary_plain?.[lang] || e.summary[lang];
+const href = localePath(lang, `/entry/${e.id}/`);
 const search = [
   e.name, e.publisher, e.summary.en, e.summary.ar, e.summary_plain?.en, e.summary_plain?.ar,
-  ...e.tags, e.type, typeOne(e.type, 'ar'), typeOne(e.type, 'en'), ...searchWords(cat, e),
+  ...e.tags, e.type, typeOne(e.type, 'ar'), typeOne(e.type, 'en'), typeLabel(e.type, 'ar'), typeLabel(e.type, 'en'), ...searchWords(cat, e),
 ].filter(Boolean).join(' ').toLowerCase();
 ---
 <li
   class="entry-item"
   data-type={e.type}
-  data-regions={e.regions.join(' ')}
   data-official={e.official ? '1' : '0'}
   data-industries={e.industries.join(' ')}
   data-tasks={e.tasks.join(' ')}
   data-search={search}
 >
-  <article class="card reveal">
+  <article class="card">
     <div class="card-top">
       {logo
-        ? <span class="card-icon logo-box"><img src={logo.src} alt={e.publisher} width="40" height="40" loading="lazy" decoding="async" /></span>
+        ? <span class="card-icon logo-box"><img src={logo.src} alt="" width="40" height="40" loading="lazy" decoding="async" /></span>
         : <span class="card-icon"><Icon name={e.type} size={22} /></span>}
-      <div>
-        <h3><a href={localePath(lang, `/entry/${e.id}/`)}>{e.name}</a></h3>
-        <div class="card-pub">{company ? <a class="over" href={localePath(lang, `/company/${company.id}/`)}>{company.name[lang]}</a> : e.publisher}</div>
+      <div class="card-title">
+        <h3><a href={href} dir="auto">{e.name}</a></h3>
+        <div class="card-pub">{company ? <a class="over" href={localePath(lang, `/company/${company.id}/`)}><bdi>{company.name[lang]}</bdi></a> : <bdi>{e.publisher}</bdi>}</div>
       </div>
     </div>
-    {plainText
-      ? <><p>{plainText}</p><p class="card-tech">{e.summary[lang]}</p></>
-      : <p>{e.summary[lang]}</p>}
-    <div class="card-meta">
-      <Badge official={e.official} lang={lang} />
-      {showType && <span class="badge badge-type">{typeOne(e.type, lang)}</span>}
-      <span class="chip">{e.regions.map((r: string) => regionLabel(r, lang)).join(lang === 'ar' ? '، ' : ', ')}</span>
-    </div>
-    {chips.length > 0 && (
-      <ul class="chips card-chips">
-        {chips.map((c) => <li><a class="chip chip-link over" href={localePath(lang, c.href)}>{c[lang]}</a></li>)}
+    <p class="card-text">{text}</p>
+    <div class="card-foot">
+      <ul class="chips">
+        {showType && <li><span class="chip chip-type">{typeOne(e.type, lang)}</span></li>}
+        <li>{e.official
+          ? <span class="chip chip-official"><Icon name="check" size={14} />{L.official}</span>
+          : <span class="chip chip-community">{L.community}</span>}</li>
+        {industry && <li><a class="chip chip-link over" href={localePath(lang, industry.href)}>{industry[lang]}</a></li>}
       </ul>
-    )}
+      <a class="card-more over" href={href} tabindex="-1" aria-hidden="true">{L.more}</a>
+    </div>
   </article>
 </li>

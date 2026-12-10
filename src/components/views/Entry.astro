@@ -31,7 +31,15 @@ const description = clip(lang === 'ar'
   ? `${e.summary.ar} ${typeOne(e.type, 'ar')} من نشر ${e.publisher}. ${e.official ? L.official : L.community}.`
   : `${e.summary.en} ${typeOne(e.type, 'en')} by ${e.publisher}. ${e.official ? L.official : L.community}.`);
 const sep = lang === 'ar' ? '، ' : ', ';
-const related = (await getEntries()).filter((x) => x.type === e.type && x.id !== e.id).slice(0, 3);
+// Related: entries that share the most industries and tasks, then the same type. Always 3 at most.
+const overlap = (x: any) => x.industries.filter((i: string) => e.industries.includes(i) && i !== 'general').length * 2 + x.tasks.filter((i: string) => e.tasks.includes(i)).length + (x.type === e.type ? 1 : 0);
+const related = (await getEntries())
+  .filter((x) => x.id !== e.id)
+  .map((x) => ({ x, n: overlap(x) }))
+  .filter((r) => r.n > 0)
+  .sort((a, b) => b.n - a.n || Number(b.x.official) - Number(a.x.official) || a.x.name.localeCompare(b.x.name))
+  .slice(0, 3)
+  .map((r) => r.x);
 const enc = encodeURIComponent;
 const shareText = `${e.name}: ${e.summary[lang]}`;
 const share = [
@@ -55,17 +63,18 @@ const plainText = e.summary_plain?.[lang];
   ogType="article"
   ogImage={`/og/${lang}/${e.id}.png`}
   ogImageAlt={`${e.name}: ${e.summary[lang]}`}
-  jsonld={[entryLd(e, lang), breadcrumbs(crumbs)]}
+  jsonld={[entryLd(e, lang, company), breadcrumbs(crumbs)]}
 >
   <div class="wrap">
     <div class="page-head">
       <Crumbs items={crumbs} label={L.breadcrumbs} />
       <div class="entry-head">
         {logo
-          ? <span class="entry-icon logo-box"><img src={logo.src} alt={e.publisher} width="56" height="56" decoding="async" fetchpriority="high" /></span>
+          ? <span class="entry-icon logo-box"><img src={logo.src} alt="" width="56" height="56" decoding="async" fetchpriority="high" /></span>
           : <span class="entry-icon"><Icon name={e.type} size={30} /></span>}
         <div>
           <h1 dir="auto">{e.name}</h1>
+          <p class="entry-pub">{company ? <a href={localePath(lang, `/company/${company.id}/`)}><bdi>{company.name[lang]}</bdi></a> : <bdi>{e.publisher}</bdi>}</p>
           <div class="card-meta">
             <Badge official={e.official} lang={lang} />
             <a class="badge badge-type" href={localePath(lang, `/type/${e.type}/`)}>{typeOne(e.type, lang)}</a>
@@ -76,21 +85,17 @@ const plainText = e.summary_plain?.[lang];
 
     <div class="entry-layout">
       <article class="side-stack">
-        <div class="panel">
-          {plainText
-            ? <>
-                <p class="answer"><strong>{lead}</strong> {plainText}</p>
-                <p><strong>{L.techSummary}:</strong> {e.summary[lang]}</p>
-              </>
-            : <p class="answer"><strong>{lead}</strong> {e.summary[lang]}</p>}
-          <p class="muted" style="margin:0">{L.lastChecked}: <time datetime={e.last_checked}>{fmtDate(e.last_checked)}</time> · {L.source}: <a href={e.url} class="ltr">{e.url.replace(/^https:\/\//, '')}</a></p>
+        <div class="entry-lead">
+          <p class="answer">{lead} {plainText || e.summary[lang]}</p>
+          {plainText && <p class="entry-tech"><strong>{L.techSummary}:</strong> {e.summary[lang]}</p>}
+          <p class="muted entry-src">{L.lastChecked}: <time datetime={e.last_checked}>{fmtDate(e.last_checked)}</time> · {L.source}: <a href={e.url} class="ltr">{e.url.replace(/^https:\/\//, '')}</a></p>
         </div>
 
         <section class="panel" aria-labelledby="facts-title">
           <h2 id="facts-title" class="sr-only">{L.links}</h2>
-          <dl class="facts">
-            <div><dt><Icon name="users" size={18} />{L.publisher}</dt><dd>{e.publisher}</dd></div>
-            {company && <div><dt><Icon name="building" size={18} />{L.company}</dt><dd><a href={localePath(lang, `/company/${company.id}/`)}>{company.name[lang]}</a>{company.scan && <> · {L.agentReady}: <span class={`score-pill g-${company.scan.grade}`}>{company.scan.score}</span></>}</dd></div>}
+          <dl class="facts facts-grid">
+            <div><dt><Icon name="users" size={18} />{L.publisher}</dt><dd><bdi>{e.publisher}</bdi></dd></div>
+            {company && <div><dt><Icon name="building" size={18} />{L.company}</dt><dd><a href={localePath(lang, `/company/${company.id}/`)}><bdi>{company.name[lang]}</bdi></a>{company.scan && <> · {L.agentReady}: <span class={`score-pill g-${company.scan.grade}`}>{company.scan.score}</span></>}</dd></div>}
             {doors.length > 0 && <div><dt><Icon name="door-business" size={18} />{L.audience}</dt><dd><ul class="chips">{doors.map((d) => <li><a class="chip chip-link" href={localePath(lang, `/for/${d.id}/`)}>{d[lang]}</a></li>)}</ul></dd></div>}
             {chipsOf('industry').length > 0 && <div><dt><Icon name="grid" size={18} />{L.industries}</dt><dd><ul class="chips">{chipsOf('industry').map((c) => <li><a class="chip chip-link" href={localePath(lang, c.href)}>{c[lang]}</a></li>)}</ul></dd></div>}
             {chipsOf('task').length > 0 && <div><dt><Icon name="skill" size={18} />{L.tasks}</dt><dd><ul class="chips">{chipsOf('task').map((c) => <li><a class="chip chip-link" href={localePath(lang, c.href)}>{c[lang]}</a></li>)}</ul></dd></div>}
@@ -101,10 +106,10 @@ const plainText = e.summary_plain?.[lang];
               {e.official && e.official_evidence && <> <a href={e.official_evidence}>{L.evidence}</a></>}
             </dd></div>
             <div><dt><Icon name="globe" size={18} />{L.regions}</dt><dd>{e.regions.map((r: string) => regionLabel(r, lang)).join(sep)}</dd></div>
-            {e.tags.length > 0 && <div><dt><Icon name="tag" size={18} />{L.tags}</dt><dd><ul class="chips">{e.tags.map((tg: string) => <li class="chip ltr">{tg}</li>)}</ul></dd></div>}
+            {lang === 'en' && e.tags.length > 0 && <div class="wide"><dt><Icon name="tag" size={18} />{L.tags}</dt><dd><ul class="chips">{e.tags.map((tg: string) => <li class="chip ltr">{tg}</li>)}</ul></dd></div>}
             {e.license && <div><dt><Icon name="scale" size={18} />{L.license}</dt><dd class="ltr" style="text-align:start">{e.license}</dd></div>}
-            <div><dt><Icon name="link" size={18} />{L.website}</dt><dd><a href={e.url} class="ltr">{e.url.replace(/^https:\/\//, '')}</a></dd></div>
-            {e.repo && <div><dt><Icon name="github" size={18} />{L.repo}</dt><dd><a href={`https://github.com/${e.repo}`} class="ltr">{e.repo}</a></dd></div>}
+            <div class="wide"><dt><Icon name="link" size={18} />{L.website}</dt><dd><a href={e.url} class="ltr">{e.url.replace(/^https:\/\//, '')}</a></dd></div>
+            {e.repo && <div class="wide"><dt><Icon name="github" size={18} />{L.repo}</dt><dd><a href={`https://github.com/${e.repo}`} class="ltr">{e.repo}</a></dd></div>}
             <div><dt><Icon name="calendar" size={18} />{L.added}</dt><dd><time datetime={e.added}>{fmtDate(e.added)}</time></dd></div>
             <div><dt><Icon name="calendar" size={18} />{L.lastChecked}</dt><dd><time datetime={e.last_checked}>{fmtDate(e.last_checked)}</time></dd></div>
           </dl>
@@ -133,10 +138,10 @@ const plainText = e.summary_plain?.[lang];
     {related.length > 0 && (
       <section class="section" aria-labelledby="related-title" style="padding-block-start:0">
         <div class="section-head">
-          <h2 id="related-title">{typeLabel(e.type, lang)}</h2>
-          <a class="link-arrow" href={localePath(lang, `/type/${e.type}/`)}>{L.all} <Icon name="arrow" size={18} /></a>
+          <h2 id="related-title">{L.relatedEntries}</h2>
+          <a class="link-arrow" href={localePath(lang, `/type/${e.type}/`)}>{typeLabel(e.type, lang)} <Icon name="arrow" size={18} /></a>
         </div>
-        <ul class="cards">{related.map((x) => <EntryCard e={x} lang={lang} showType={false} />)}</ul>
+        <ul class="cards">{related.map((x) => <EntryCard e={x} lang={lang} />)}</ul>
       </section>
     )}
   </div>

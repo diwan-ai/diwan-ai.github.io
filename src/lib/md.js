@@ -10,6 +10,9 @@ import { marked } from 'marked';
 export function cleanDoc(md, repoBlob) {
   let text = md
     .replace(/<p[^>]*>\s*<img[^>]*>\s*<\/p>/gi, '')
+    // Badge lines ([![label](image)](link)) and the <p align="center"> that wraps them are for GitHub only.
+    .replace(/^\s*\[!\[[^\]]*\]\([^)]*\)\]\([^)]*\)\s*$/gm, '')
+    .replace(/<\/?p[^>]*>/gi, '')
     .replace(/<\/?div[^>]*>/gi, '')
     .replace(/^\[(English|العربية)\]\([^)]*\)\s*$/gm, '');
   // Relative links such as (METHOD.md) or (data/targets.yaml) point to the repo on GitHub.
@@ -79,4 +82,24 @@ export function clip(text, max = 158) {
   if (text.length <= max) return text;
   const cut = text.slice(0, max);
   return cut.slice(0, cut.lastIndexOf(' ')).replace(/[،,;:]$/, '') + '…';
+}
+
+/**
+ * A meta description of 120-160 characters: short texts get the filler sentences added, long texts are clipped.
+ */
+export function fitDesc(text, fillers = []) {
+  let out = String(text || '').trim();
+  for (const f of fillers) {
+    if (out.length >= 120) break;
+    out = `${out.replace(/[.。]?$/, '.')} ${f}`.replace(/\.\./g, '.').replace(/:\./g, ':').trim();
+  }
+  return clip(out, 158);
+}
+
+/** A <title> of 60 characters at most: with the site name when it fits, else without, else clipped. */
+export function fitTitle(title, siteName) {
+  const full = `${title} | ${siteName}`;
+  if (full.length <= 60) return full;
+  if (title.length <= 60) return title;
+  return clip(title, 59);
 }

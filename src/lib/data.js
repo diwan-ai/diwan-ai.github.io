@@ -150,7 +150,7 @@ function normaliseScan(raw, file) {
     })
     .filter((r) => r.name && Number.isFinite(r.score))
     .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
-  return { month: raw.month || file.replace(/\.json$/, ''), file, results };
+  return { month: raw.month || raw.scan || file.replace(/\.json$/, ''), date: raw.date || '', file, results };
 }
 
 let scanPromise;

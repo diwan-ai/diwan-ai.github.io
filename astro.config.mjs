@@ -39,6 +39,16 @@ export default defineConfig({
       i18n: { defaultLocale: 'ar', locales: { ar: 'ar', en: 'en' } },
       // Do not list the 404 page or the generated share images.
       filter: (page) => !page.includes('/404') && !page.includes('/og/'),
+      // lastmod from the data: an entry page uses its own last_checked date, every other page the newest date.
+      serialize: async (item) => {
+        const { entries, scan } = await getCatalog();
+        const m = item.url.match(/\/entry\/([^/]+)\/$/);
+        const e = m && entries.find((x) => x.id === m[1]);
+        const newest = [scan?.date || '', ...entries.map((x) => x.last_checked)].filter(Boolean).sort().at(-1);
+        const d = e ? e.last_checked : newest;
+        if (d) item.lastmod = new Date(`${String(d).slice(0, 10)}T00:00:00Z`).toISOString();
+        return item;
+      },
     }),
   ],
 });

@@ -2,7 +2,7 @@
 // FAQ page: short answer-first questions people ask AI tools. Marked up as FAQPage.
 import Base from '../../layouts/Base.astro';
 import Icon from '../Icon.astro';
-import FactBox from '../FactBox.astro';
+import PageHead from '../PageHead.astro';
 import { t, localePath } from '../../lib/i18n.js';
 import { faqPage, breadcrumbs } from '../../lib/seo.js';
 import { FAQ, FACT } from '../../lib/content.js';
@@ -15,16 +15,13 @@ const items = FAQ[lang];
 const path = '/faq/';
 const crumbs = [{ name: L.home, href: localePath(lang, '/') }, { name: L.faq, href: localePath(lang, path) }];
 const title = lang === 'ar' ? 'الأسئلة الشائعة عن ديوان' : 'Diwan: frequently asked questions';
+const lead = lang === 'ar' ? 'إجابات قصيرة عن ديوان: من يديره، ومتى يُعدّ المُدخَل رسميًا، وكيف يعمل مؤشر الجاهزية للوكلاء، وكيف تضيف موردًا.' : 'Short answers about Diwan: who runs it, when an entry counts as official, how the Agent-Ready Index works, and how to add a resource.';
 const more = lang === 'ar' ? 'المزيد' : 'More';
 ---
-<Base lang={lang} path={path} title={title} description={clip(FACT[lang])} mdTwin={localePath(lang, '/faq.md')} jsonld={[faqPage(items), breadcrumbs(crumbs)]}>
+<Base lang={lang} path={path} title={title} description={lead} mdTwin={localePath(lang, '/faq.md')} jsonld={[faqPage(items), breadcrumbs(crumbs)]}>
   <div class="wrap">
-    <header class="page-head">
-      <p class="eyebrow"><Icon name="list" size={16} /> {L.faq}</p>
-      <h1>{title}</h1>
-    </header>
-    <FactBox lang={lang} />
-    <div class="faq-list section">
+    <PageHead lang={lang} crumbs={crumbs} eyebrow={L.faq} icon="list" title={title} lead={lead} />
+    <div class="faq-list">
       {items.map((it, i) => (
         <section class="faq-item reveal" id={`q${i + 1}`} aria-labelledby={`q${i + 1}-t`}>
           <h2 id={`q${i + 1}-t`}>{it.q}</h2>

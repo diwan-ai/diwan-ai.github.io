@@ -1,56 +1,57 @@
 ---
-// Home page (both languages). Texts come from the manifesto and the diwan README.
+// Home page (both languages). Six parts at most, each with one job:
+// 1 hero with search, 2 the 4 doors, 3 industries and tasks, 4 latest additions, 5 Agent-Ready teaser, 6 contribute.
+// The long texts (why Diwan, what we build, what we believe) live on /about/ and /manifesto/.
 import Base from '../../layouts/Base.astro';
 import Icon from '../Icon.astro';
-import FactBox from '../FactBox.astro';
-import { getEntries, getText, REPO_BLOB } from '../../lib/data.js';
-import { cleanDoc, sections, paragraphs, boldList, inline, plain, clip } from '../../lib/md.js';
-import { t, localePath, countByType, REPO, GITHUB } from '../../lib/i18n.js';
+import EntryCard from '../EntryCard.astro';
+import CoLogo from '../CoLogo.astro';
+import { t, localePath } from '../../lib/i18n.js';
 import { FACT } from '../../lib/content.js';
-import { getCatalog, facetPath } from '../../lib/catalog.js';
-import { getCompanyLogo } from '../../lib/logos.js';
+import { clip } from '../../lib/md.js';
+import { getCatalog, facetPath, industriesSorted, latestEntries } from '../../lib/catalog.js';
+import { getLogo } from '../../lib/logos.js';
 
 interface Props { lang: 'ar' | 'en' }
 const { lang } = Astro.props;
 const L = t(lang);
-const entries = await getEntries();
-const manifesto = cleanDoc(await getText('manifesto', lang), REPO_BLOB.org);
-const ms = sections(manifesto.body);
-const introParas = paragraphs(ms.intro);
-const readme = cleanDoc(await getText('readme', lang), REPO_BLOB.diwan);
-const rs = sections(readme.body);
-const believe = ms.list[0];
-const build = ms.list[1];
-const firstStep = ms.list[2];
-const pillars = boldList(build?.body || '');
-const pillarLinks = [localePath(lang, '/directory/'), localePath(lang, '/agent-ready-index/'), GITHUB];
-const different = rs.list[1];
-const diffItems = boldList(different?.body || '');
-const byType = countByType(entries);
-const officialCount = entries.filter((e) => e.official).length;
-const contributeUrl = `${REPO}/blob/main/${lang === 'ar' ? 'CONTRIBUTING.md' : 'CONTRIBUTING.en.md'}`;
-const description = clip(FACT[lang]);
 const cat = await getCatalog();
-const doors = cat.doors;
-const scanCount = cat.scan?.results.length || 0;
-const industries = cat.facets.industry.filter((f) => f.count > 0).sort((a, b) => Number(a.id === 'general') - Number(b.id === 'general') || b.count - a.count);
-const tasks = cat.facets.task.filter((f) => f.count > 0).sort((a, b) => b.count - a.count).slice(0, 10);
-const logoCompanies = cat.companies
-  .filter((c) => c.entries.length > 0)
-  .map((c) => ({ c, logo: getCompanyLogo(c) }))
-  .filter((x) => x.logo);
+const entries = cat.entries;
+const officialCount = entries.filter((e) => e.official).length;
+const description = clip(FACT[lang]);
+const industries = industriesSorted(cat).slice(0, 8);
+const tasks = cat.facets.task.filter((f) => f.count > 0).sort((a, b) => b.count - a.count).slice(0, 8);
+const latest = latestEntries(cat, 6);
+const results = cat.scan?.results || [];
+const top = results.slice(0, 5).map((r) => ({ r, c: cat.companies.find((c) => c.scan === r) }));
+const companyCount = cat.companies.length;
+// Search ideas: each one finds real entries (checked in the browser).
+const suggestions = lang === 'ar'
+  ? ['سلة', 'فوترة ZATCA', 'محتوى عربي', 'نماذج عربية', 'واتساب']
+  : ['Salla', 'ZATCA invoicing', 'Arabic content', 'Arabic models', 'WhatsApp'];
+const q = (s: string) => `${localePath(lang, '/directory/')}?q=${encodeURIComponent(s)}`;
+// Three example entries per door, official first (the door list is already sorted that way).
+const doorExamples = (d: any) => d.items.slice(0, 3).map((e: any) => ({ e, logo: getLogo(e.id) }));
+const contributeUrl = localePath(lang, '/about/#contribute');
 ---
-<Base lang={lang} path="/" title={manifesto.title} description={description} mdTwin={localePath(lang, '/about.md')}>
+<Base lang={lang} path="/" title={L.homeTitle} description={description} mdTwin={localePath(lang, '/about.md')}>
   <section class="hero" aria-labelledby="hero-title">
     <div class="wrap hero-grid">
       <div>
         <p class="eyebrow"><Icon name="star" size={16} /> {L.tagline}</p>
-        <h1 id="hero-title">{manifesto.title}</h1>
-        <p>{introParas[0]}</p>
-        <div class="btn-row">
-          <a class="btn btn-gold" href={localePath(lang, '/directory/')}>{L.browseAll} <Icon name="arrow" size={18} /></a>
-          <a class="btn btn-ghost" href={localePath(lang, '/about/')}>{L.startContributing}</a>
-        </div>
+        <h1 id="hero-title">{L.heroTitle}</h1>
+        <form class="hero-search" action={localePath(lang, '/directory/')} method="get" role="search">
+          <label for="hero-q" class="sr-only">{L.search}</label>
+          <input id="hero-q" type="search" name="q" placeholder={L.searchPh} autocomplete="off" />
+          <button type="submit" class="btn btn-gold"><Icon name="search" size={18} /> {L.searchGo}</button>
+        </form>
+        <ul class="hero-suggest" aria-label={L.examples}>
+          <li class="hero-suggest-label">{L.tryLabel}</li>
+          {suggestions.map((s) => <li><a href={q(s)}>{s}</a></li>)}
+        </ul>
+        <p class="hero-counts">
+          <strong>{entries.length}</strong> {L.entriesWord} · <strong>{officialCount}</strong> {L.official} · <strong>{companyCount}</strong> {L.companies}
+        </p>
       </div>
       <div class="hero-visual">
         <img
@@ -77,146 +78,100 @@ const logoCompanies = cat.companies
   <section class="wrap doors-section" aria-labelledby="doors-title">
     <h2 id="doors-title" class="sr-only">{L.doorsTitle}</h2>
     <ul class="doors">
-      {doors.map((d) => (
+      {cat.doors.map((d) => (
         <li>
-          <a class={`door door-${d.id}`} href={localePath(lang, `/for/${d.id}/`)}>
-            <span class="door-icon"><Icon name={`door-${d.id}`} size={26} /></span>
-            <span class="door-title">{d[lang]}</span>
+          <article class={`door door-${d.id}`}>
+            <span class="door-icon"><Icon name={`door-${d.id}`} size={24} /></span>
+            <h3 class="door-title"><a href={localePath(lang, `/for/${d.id}/`)}>{d[lang]}</a></h3>
             <span class="door-desc">{d[`desc_${lang}`]}</span>
-            <span class="door-count">
-              {d.id === 'leader' && scanCount > 0
-                ? <>{scanCount} {L.companies}</>
-                : <>{d.count} {L.entriesWord}</>}
-              <Icon name="arrow" size={16} />
-            </span>
-          </a>
+            <ul class="door-examples">
+              {d.id === 'leader' && top.length > 0
+                ? top.slice(0, 3).map(({ r, c }) => (
+                    <li><CoLogo c={c || { name: { ar: r.name, en: r.name } }} lang={lang} size={24} /><bdi>{c ? c.name[lang] : r.name}</bdi> <span class={`score-pill g-${r.grade}`}>{r.score}</span></li>
+                  ))
+                : doorExamples(d).map(({ e, logo }: any) => (
+                    <li>
+                      {logo
+                        ? <span class="mini-logo logo-box"><img src={logo.src} alt="" width="24" height="24" loading="lazy" decoding="async" /></span>
+                        : <span class="mini-logo"><Icon name={e.type} size={14} /></span>}
+                      <bdi>{e.name}</bdi>
+                    </li>
+                  ))}
+            </ul>
+            <span class="door-count">{d.id === 'leader' && results.length > 0 ? <>{results.length} {L.scannedCount}</> : <>{d.count} {L.entriesWord}</>} <Icon name="arrow" size={16} /></span>
+          </article>
         </li>
       ))}
     </ul>
   </section>
 
-  {industries.length > 0 && (
-    <section class="section wrap" aria-labelledby="ind-title" style="padding-block-end:1rem">
+  <section class="section wrap" aria-labelledby="ind-title">
+    <div class="section-head">
       <h2 id="ind-title">{L.browseByIndustry}</h2>
-      <ul class="tiles">
-        {industries.map((f) => (
-          <li><a class="tile" href={localePath(lang, facetPath('industry', f.id))}><span>{f[lang]}</span><span class="count">{f.count}</span></a></li>
-        ))}
-      </ul>
-    </section>
-  )}
-
-  {tasks.length > 0 && (
-    <section class="section wrap" aria-labelledby="task-title" style="padding-block:1rem">
-      <h2 id="task-title">{L.popularTasks}</h2>
-      <ul class="type-nav">
-        {tasks.map((f) => (
-          <li><a href={localePath(lang, facetPath('task', f.id))}>{f[lang]} <span class="count">{f.count}</span></a></li>
-        ))}
-      </ul>
-    </section>
-  )}
-
-  {logoCompanies.length > 0 && (
-    <section class="section wrap" aria-labelledby="co-title" style="padding-block:1rem">
-      <h2 id="co-title">{L.companiesTitle}</h2>
-      <ul class="logo-strip">
-        {logoCompanies.map(({ c, logo }) => (
-          <li><a href={localePath(lang, `/company/${c.id}/`)} title={c.name[lang]}>
-            <span class="logo-box"><img src={logo.src} alt={c.name[lang]} width="48" height="48" loading="lazy" decoding="async" /></span>
-            <span class="logo-name">{c.name[lang]}</span>
-          </a></li>
-        ))}
-      </ul>
-    </section>
-  )}
-
-  <div class="wrap">
-    <FactBox lang={lang} class="home-fact" />
-  </div>
-
-  <section class="section wrap" aria-labelledby="what-title">
-    <p class="eyebrow">{L.whatIs}</p>
-    <h2 id="what-title">{rs.list[0]?.title}</h2>
-    <div class="prose">
-      <p>{introParas[2] || introParas.at(-1)}</p>
-      <p class="muted">{plain(rs.list[0]?.body || '')}</p>
-      {diffItems.length > 0 && (
-        <ul>
-          {diffItems.map((d) => <li><strong>{d.title}.</strong> <span set:html={inline(d.text)} /></li>)}
-        </ul>
-      )}
+      <a class="link-arrow" href={localePath(lang, '/industry/')}>{L.allIndustries} <Icon name="arrow" size={18} /></a>
     </div>
+    <ul class="tiles">
+      {industries.map((f) => (
+        <li><a class="tile" href={localePath(lang, facetPath('industry', f.id))}><span>{f[lang]}</span><span class="count">{f.count}</span></a></li>
+      ))}
+    </ul>
+    {tasks.length > 0 && (
+      <>
+        <h3 class="sub-title">{L.popularTasks}</h3>
+        <ul class="chip-nav">
+          {tasks.map((f) => (
+            <li><a href={localePath(lang, facetPath('task', f.id))}>{f[lang]} <span class="count">{f.count}</span></a></li>
+          ))}
+          <li><a href={localePath(lang, '/industry/#tasks')}>{L.allTasks} <Icon name="arrow" size={14} /></a></li>
+        </ul>
+      </>
+    )}
   </section>
 
-  <section class="section wrap" aria-labelledby="stats-title">
+  <section class="section wrap" aria-labelledby="latest-title">
     <div class="section-head">
-      <h2 id="stats-title">{L.byType}</h2>
+      <h2 id="latest-title">{L.latest}</h2>
       <a class="link-arrow" href={localePath(lang, '/directory/')}>{L.browseAll} <Icon name="arrow" size={18} /></a>
     </div>
-    <div class="stats">
-      <a class="stat stat-hero reveal" href={localePath(lang, '/directory/')}>
-        <span class="stat-icon"><Icon name="list" size={22} /></span>
-        <span class="stat-num">{entries.length}</span>
-        <span class="stat-label">{L.entriesCount}</span>
-      </a>
-      <a class="stat reveal" href={localePath(lang, '/directory/')}>
-        <span class="stat-icon"><Icon name="check" size={22} /></span>
-        <span class="stat-num">{officialCount}</span>
-        <span class="stat-label">{L.officialCount}</span>
-      </a>
-      {byType.map((ty) => (
-        <a class="stat reveal" href={localePath(lang, `/type/${ty.id}/`)}>
-          <span class="stat-icon"><Icon name={ty.id} size={22} /></span>
-          <span class="stat-num">{ty.count}</span>
-          <span class="stat-label">{ty[lang]}</span>
-        </a>
-      ))}
-    </div>
+    <ul class="cards">
+      {latest.map((e) => <EntryCard e={e} lang={lang} />)}
+    </ul>
   </section>
 
-  {pillars.length > 0 && (
-    <section class="section wrap" aria-labelledby="build-title">
-      <p class="eyebrow">{L.whatWeBuild}</p>
-      <h2 id="build-title">{build.title}</h2>
-      <div class="pillars">
-        {pillars.map((p, i) => (
-          <article class="pillar reveal">
-            <span class="pillar-num">{i + 1}</span>
-            <h3>{p.title}</h3>
-            <p>{p.text}</p>
-            <a class="link-arrow" href={pillarLinks[i] || GITHUB}>{i === 0 ? L.directory : i === 1 ? L.index : 'GitHub'} <Icon name="arrow" size={18} /></a>
-          </article>
+  {top.length > 0 && (
+    <section class="section wrap" aria-labelledby="ari-title">
+      <div class="section-head">
+        <h2 id="ari-title">{L.agentTeaser}</h2>
+        <a class="link-arrow" href={localePath(lang, '/agent-ready-index/')}>{L.fullIndex} <Icon name="arrow" size={18} /></a>
+      </div>
+      <ol class="score-list panel">
+        {top.map(({ r, c }) => (
+          <li>
+            <CoLogo c={c || { name: { ar: r.name, en: r.name } }} lang={lang} size={36} />
+            <span class="score-name">{c ? <a href={localePath(lang, `/company/${c.id}/`)}><bdi>{c.name[lang]}</bdi></a> : <bdi>{r.name}</bdi>}</span>
+            <span class="score-bar" aria-hidden="true"><span class={`g-${r.grade}`} style={`inline-size:${Math.max(r.score, 3)}%`}></span></span>
+            <span class={`score-pill g-${r.grade}`}>{r.score}</span>
+          </li>
         ))}
-      </div>
-    </section>
-  )}
-
-  {believe && (
-    <section class="section wrap" aria-labelledby="believe-title">
-      <h2 id="believe-title">{believe.title}</h2>
-      <ol class="prose">
-        {boldList(believe.body).map((b) => <li><strong>{b.title}</strong> {b.text}</li>)}
       </ol>
-      <a class="link-arrow" href={localePath(lang, '/manifesto/')}>{L.manifesto} <Icon name="arrow" size={18} /></a>
+      <p class="muted">{L.scanOf}: <span class="ltr">{cat.scan.month}</span> · <a href={localePath(lang, '/company/')}>{L.companiesHubTitle}</a></p>
     </section>
   )}
 
-  {firstStep && (
-    <section class="section wrap" aria-labelledby="cta-title">
-      <div class="cta reveal">
-        <div class="cta-body">
-          <h2 id="cta-title">{firstStep.title}</h2>
-          <p>{paragraphs(firstStep.body)[0]}</p>
-          <div class="btn-row">
-            <a class="btn btn-gold" href={contributeUrl}><Icon name="github" size={18} /> {L.contributeGuide}</a>
-            <a class="btn btn-ghost" style="border-color:#cfe7de;color:#fff" href={localePath(lang, '/about/')}>{L.about}</a>
-          </div>
-        </div>
-        <div class="cta-img">
-          <img src="/img/banner-majlis-720.jpg" width="720" height="360" alt={L.majlisAlt} loading="lazy" decoding="async" />
+  <section class="section wrap" aria-labelledby="cta-title">
+    <div class="cta">
+      <div class="cta-body">
+        <h2 id="cta-title">{L.contributeTitle}</h2>
+        <p>{FACT[lang]}</p>
+        <p>{L.contributeLead}</p>
+        <div class="btn-row">
+          <a class="btn btn-gold" href={contributeUrl}><Icon name="github" size={18} /> {L.startContributing}</a>
+          <a class="btn btn-ghost" href={localePath(lang, '/about/')}>{L.about}</a>
         </div>
       </div>
-    </section>
-  )}
+      <div class="cta-img">
+        <img src="/img/banner-majlis-720.jpg" width="720" height="360" alt={L.majlisAlt} loading="lazy" decoding="async" />
+      </div>
+    </div>
+  </section>
 </Base>

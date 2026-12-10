@@ -39,8 +39,8 @@ const fullUrl = (v, base) => (!v ? '' : /^https?:\/\//.test(v) ? v : `${base}${S
 
 const low = (s) => String(s || '').trim().toLowerCase();
 
-/** Label of a taxonomy item in a language. */
-export const label = (item, lang) => item?.[lang] || item?.en || item?.id || '';
+/** Label of a taxonomy item in a language ("general" gets its clearer label). */
+export const label = (item, lang) => (item?.id === 'general' ? industryLabel(item, lang) : item?.[lang] || item?.en || item?.id || '');
 
 /** Does this entry belong to the door of this audience? */
 export function inDoor(e, audienceId) {
@@ -121,17 +121,24 @@ async function build() {
       companyOfId.set(e.id, c);
     }
   }
-  for (const c of companies) c.entries.sort(officialFirst);
-  const shownCompanies = companies
-    .filter((c) => c.entries.length > 0 || c.scan)
-    .sort((a, b) => b.entries.length - a.entries.length || (b.scan?.score ?? -1) - (a.scan?.score ?? -1) || a.name.en.localeCompare(b.name.en));
+  for (const c of companies) {
+    c.entries.sort(officialFirst);
+    c.sectorId = sectorId(c.sector, taxonomy);
+  }
+  // Every company gets a page. Order: scanned and with entries first, then entries, then scanned, then the rest.
+  const weight = (c) => (c.scan ? 2 : 0) + (c.entries.length ? 1 : 0) + (c.scan && c.entries.length ? 1 : 0);
+  const shownCompanies = [...companies].sort(
+    (a, b) => weight(b) - weight(a) || (b.scan?.score ?? -1) - (a.scan?.score ?? -1) || b.entries.length - a.entries.length || a.name.en.localeCompare(b.name.en),
+  );
 
   // ---- Facets: each taxonomy item with its entries. ----
   const facets = {};
   for (const [kind, f] of Object.entries(FACETS)) {
     facets[kind] = taxonomy[f.key].map((item) => {
       const items = entries.filter((e) => e[f.field].includes(item.id)).sort(officialFirst);
-      return { ...item, kind, items, count: items.length };
+      // "All industries" reads like a filter. The label "For every industry" says what these entries are.
+      const names = kind === 'industry' && item.id === 'general' ? { ar: 'لكل القطاعات', en: 'For every industry' } : {};
+      return { ...item, ...names, kind, items, count: items.length };
     });
   }
 
@@ -167,7 +174,7 @@ export function entryChips(cat, e, kinds = ['industry', 'task', 'works-with']) {
   for (const kind of kinds) {
     for (const id of e[FACETS[kind].field]) {
       const f = cat.facets[kind].find((x) => x.id === id);
-      if (f && f.count > 0) out.push({ kind, id, ar: f.ar, en: f.en, href: facetPath(kind, id) });
+      if (f && f.count > 0) out.push({ kind, id, ar: label(f, 'ar'), en: label(f, 'en'), href: facetPath(kind, id) });
     }
   }
   return out;
@@ -196,13 +203,57 @@ export function searchWords(cat, e) {
   return words;
 }
 
-/** The industry that matches a sector name ("e-commerce" and "ecommerce" both match "ecommerce"), or null. */
-export function sectorIndustry(cat, sector) {
-  const flat = (x) => String(x || '').toLowerCase().replace(/[^a-z]/g, '');
-  return (sector && cat.facets.industry.find((f) => flat(f.id) === flat(sector))) || null;
+// Sector names in the scan file that are not taxonomy ids, mapped to the right industry id.
+const SECTOR_MAP = {
+  'open-banking': 'payments',
+  banking: 'payments',
+  fintech: 'payments',
+  consumer: 'general',
+  messaging: 'telecom',
+  telecom: 'telecom',
+  'e-commerce': 'ecommerce',
+  'business-software': 'business-software',
+};
+
+/** The taxonomy industry id for a sector name, or '' when there is none. Never returns a raw scan word. */
+export function sectorId(sector, taxonomy) {
+  const s = String(sector || '').trim().toLowerCase();
+  if (!s) return '';
+  const id = SECTOR_MAP[s] || s;
+  const flat = (x) => String(x).replace(/[^a-z]/g, '');
+  const hit = taxonomy.industries.find((f) => f.id === id || flat(f.id) === flat(id));
+  return hit ? hit.id : '';
 }
 
-/** A sector as a label in the language (the industry label when it matches, else the raw text). */
+/** The industry facet that matches a sector name, or null. */
+export function sectorIndustry(cat, sector) {
+  const id = sectorId(sector, cat.taxonomy);
+  return (id && cat.facets.industry.find((f) => f.id === id)) || null;
+}
+
+/** A sector as a label in the page language. The "general" industry reads "For every industry". Empty when unknown. */
 export function sectorLabel(cat, sector, lang) {
-  return sectorIndustry(cat, sector)?.[lang] || sector || '';
+  const f = sectorIndustry(cat, sector);
+  if (!f) return '';
+  return industryLabel(f, lang);
+}
+
+/** The label of an industry. "general" gets a clearer label than the taxonomy text. */
+export function industryLabel(f, lang) {
+  if (f.id === 'general') return lang === 'ar' ? 'لكل القطاعات' : 'For every industry';
+  return f[lang] || f.en || f.id;
+}
+
+/** Industries with entries, most entries first, "general" always last. */
+export function industriesSorted(cat) {
+  return cat.facets.industry
+    .filter((f) => f.count > 0)
+    .sort((a, b) => Number(a.id === 'general') - Number(b.id === 'general') || b.count - a.count);
+}
+
+/** Newest entries first, then official first. */
+export function latestEntries(cat, n = 6) {
+  return [...cat.entries]
+    .sort((a, b) => String(b.added).localeCompare(String(a.added)) || Number(b.official) - Number(a.official) || a.name.localeCompare(b.name))
+    .slice(0, n);
 }

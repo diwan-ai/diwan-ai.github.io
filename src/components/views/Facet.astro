@@ -3,7 +3,7 @@
 // Pages with 0 entries are never built (see getStaticPaths in the page files).
 import Base from '../../layouts/Base.astro';
 import Icon from '../Icon.astro';
-import Crumbs from '../Crumbs.astro';
+import PageHead from '../PageHead.astro';
 import EntryCard from '../EntryCard.astro';
 import { getCatalog, facetPath } from '../../lib/catalog.js';
 import { toolGuide } from '../../lib/tools.js';
@@ -22,10 +22,12 @@ const name = f[lang];
 const path = facetPath(kind, id);
 const kindLabel = kind === 'industry' ? L.industry : kind === 'task' ? L.task : L.worksWith;
 const icon = kind === 'industry' ? 'grid' : kind === 'task' ? 'skill' : 'plug';
+const hubHref = kind === 'industry' ? '/industry/' : kind === 'task' ? '/task/' : '/works-with/';
+const hubName = kind === 'industry' ? L.industries : kind === 'task' ? L.tasks : L.worksWith;
 const crumbs = [
   { name: L.home, href: localePath(lang, '/') },
-  { name: L.directory, href: localePath(lang, '/directory/') },
-  { name: `${kindLabel}: ${name}`, href: localePath(lang, path) },
+  { name: hubName, href: localePath(lang, hubHref) },
+  { name, href: localePath(lang, path) },
 ];
 const answer = lang === 'ar'
   ? {
@@ -44,21 +46,19 @@ const title = kind === 'works-with'
   : kind === 'task'
     ? (lang === 'ar' ? `${name} بالذكاء الاصطناعي` : `${name} with AI`)
     : (lang === 'ar' ? `الذكاء الاصطناعي العربي لقطاع ${name}` : `Arabic AI for ${name}`);
+const updated = items.map((e) => e.last_checked).sort().at(-1) || '';
 const siblings = cat.facets[kind].filter((x) => x.count > 0);
 const guide = kind === 'works-with' ? toolGuide(id) : null;
 ---
-<Base lang={lang} path={path} title={title} description={description} jsonld={[collectionPage(lang, path, title, description, items), breadcrumbs(crumbs)]}>
+<Base lang={lang} path={path} title={title} description={description} jsonld={[collectionPage(lang, path, title, description, items, updated), breadcrumbs(crumbs)]}>
   <div class="wrap">
-    <header class="page-head">
-      <Crumbs items={crumbs} label={L.breadcrumbs} />
-      <p class="eyebrow"><Icon name={icon} size={16} /> {kindLabel}</p>
-      <h1>{title}</h1>
-      <p class="answer">{answer}</p>
-    </header>
+    <PageHead lang={lang} crumbs={crumbs} eyebrow={kindLabel} icon={icon} title={title} lead={answer}>
+      <p class="muted">{L.lastUpdated}: <time datetime={updated}>{updated}</time></p>
+    </PageHead>
 
     {guide && (guide.steps?.length || guide.docs.length > 0) && (
-      <section class="panel" aria-labelledby="howto-title" style="margin-block-end:1.5rem">
-        <h2 id="howto-title" style="font-size:1.2rem">{L.howToAdd}</h2>
+      <section class="panel section-gap" aria-labelledby="howto-title">
+        <h2 id="howto-title">{L.howToAdd}</h2>
         {guide.steps?.length && (
           <>
             <p class="muted" style="margin:0 0 0.5rem">{L.stepsFrom} ({L.checkedOn} <time datetime={guide.checked}>{guide.checked}</time>):</p>
@@ -80,15 +80,15 @@ const guide = kind === 'works-with' ? toolGuide(id) : null;
     <ul class="cards">
       {items.map((e) => <EntryCard e={e} lang={lang} />)}
     </ul>
-    <nav aria-labelledby="siblings-title" style="margin-block-start:2rem">
-      <h2 id="siblings-title" style="font-size:1.2rem">{kind === 'industry' ? L.allIndustries : kind === 'task' ? L.allTasks : L.worksWith}</h2>
-      <ul class="type-nav">
+    <nav class="section" aria-labelledby="siblings-title">
+      <h2 id="siblings-title">{kind === 'industry' ? L.allIndustries : kind === 'task' ? L.allTasks : L.worksWith}</h2>
+      <ul class="chip-nav">
         {siblings.map((g) => (
           <li><a href={localePath(lang, facetPath(kind, g.id))} aria-current={g.id === id ? 'page' : undefined}>{g[lang]} <span class="count">{g.count}</span></a></li>
         ))}
       </ul>
     </nav>
 
-    <p style="margin-block-start:1rem"><a class="link-arrow" href={localePath(lang, '/directory/')}>{L.browseAll} <Icon name="arrow" size={18} /></a></p>
+    <p><a class="link-arrow" href={localePath(lang, '/directory/')}>{L.browseAll} <Icon name="arrow" size={18} /></a></p>
   </div>
 </Base>

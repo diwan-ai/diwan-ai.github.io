@@ -1,0 +1,80 @@
+---
+// The company hub: every company as a card (logo, name, country, sector, entries, Agent-Ready score).
+// Sector filter chips are plain anchors to each sector block, so they work without JS.
+import Base from '../../layouts/Base.astro';
+import Icon from '../Icon.astro';
+import PageHead from '../PageHead.astro';
+import CoLogo from '../CoLogo.astro';
+import { getCatalog, sectorIndustry } from '../../lib/catalog.js';
+import { t, localePath, regionLabel } from '../../lib/i18n.js';
+import { hubPage, breadcrumbs } from '../../lib/seo.js';
+import { clip } from '../../lib/md.js';
+
+interface Props { lang: 'ar' | 'en' }
+const { lang } = Astro.props;
+const L = t(lang);
+const cat = await getCatalog();
+const companies = cat.companies;
+const path = '/company/';
+const title = L.companiesHubTitle;
+const crumbs = [{ name: L.home, href: localePath(lang, '/') }, { name: L.companies, href: localePath(lang, path) }];
+const scanned = companies.filter((c) => c.scan).length;
+const withEntries = companies.filter((c) => c.entries.length).length;
+const answer = lang === 'ar'
+  ? `يضم ديوان ${companies.length} شركة وجهة من المنطقة والعالم: ${withEntries} منها لها موارد في الدليل، و${scanned} فُحصت في مؤشر الجاهزية للوكلاء.`
+  : `Diwan covers ${companies.length} companies and organisations: ${withEntries} have resources in the directory, and ${scanned} are scored in the Agent-Ready Index.`;
+const description = clip(`${answer} ${L.companiesHubLead}`);
+// Sector blocks, in the order of the industries (general last). Companies with no known sector go to "other".
+const sectorOf = (c: any) => sectorIndustry(cat, c.sector);
+const sectors = cat.facets.industry
+  .map((f) => ({ id: f.id, name: f[lang], list: companies.filter((c) => sectorOf(c)?.id === f.id) }))
+  .filter((s) => s.list.length > 0)
+  .sort((a, b) => Number(a.id === 'general') - Number(b.id === 'general') || b.list.length - a.list.length);
+const other = companies.filter((c) => !sectorOf(c));
+if (other.length) sectors.push({ id: 'other', name: lang === 'ar' ? 'أخرى' : 'Other', list: other });
+const updated = [cat.scan?.date || '', ...cat.entries.map((e) => e.last_checked)].filter(Boolean).sort().at(-1) || '';
+const links = companies.map((c) => ({ name: c.name[lang], href: localePath(lang, `/company/${c.id}/`) }));
+---
+<Base lang={lang} path={path} title={title} description={description} mdTwin={localePath(lang, '/company.md')} jsonld={[hubPage(lang, path, title, description, links, updated), breadcrumbs(crumbs)]}>
+  <div class="wrap">
+    <PageHead lang={lang} crumbs={crumbs} eyebrow={L.companies} icon="building" title={title} lead={answer}>
+      <p class="muted">{L.companiesHubLead} · {L.lastUpdated}: <time datetime={updated}>{updated}</time></p>
+    </PageHead>
+
+    <nav aria-label={L.sector}>
+      <ul class="chip-nav">
+        {sectors.map((s) => <li><a href={`#sector-${s.id}`}>{s.name} <span class="count">{s.list.length}</span></a></li>)}
+      </ul>
+    </nav>
+
+    {sectors.map((s) => (
+      <section class="section co-sector" id={`sector-${s.id}`} aria-labelledby={`sh-${s.id}`}>
+        <h2 id={`sh-${s.id}`}>{s.name} <span class="count">{s.list.length}</span></h2>
+        <ul class="co-cards">
+          {s.list.map((c) => (
+            <li>
+              <article class="card co-card">
+                <div class="card-top">
+                  <CoLogo c={c} lang={lang} size={44} />
+                  <div class="card-title">
+                    <h3><a href={localePath(lang, `/company/${c.id}/`)}><bdi>{c.name[lang]}</bdi></a></h3>
+                    <div class="card-pub">{[c.country && regionLabel(c.country, lang), sectorOf(c)?.[lang]].filter(Boolean).join(' · ')}</div>
+                  </div>
+                  {c.scan && <span class={`score-pill g-${c.scan.grade}`} title={L.agentReady}>{c.scan.score}</span>}
+                </div>
+                <div class="card-foot">
+                  <ul class="chips">
+                    <li><span class="chip">{c.entries.length} {L.ofEntries}</span></li>
+                    {c.scan && <li><span class="chip chip-type">{L.grades[c.scan.grade]}</span></li>}
+                  </ul>
+                </div>
+              </article>
+            </li>
+          ))}
+        </ul>
+      </section>
+    ))}
+
+    <p><a class="link-arrow" href={localePath(lang, '/agent-ready-index/')}>{L.fullIndex} <Icon name="arrow" size={18} /></a></p>
+  </div>
+</Base>

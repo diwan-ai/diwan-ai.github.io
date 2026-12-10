@@ -30,6 +30,11 @@ export function website(lang) {
     inLanguage: ['ar', 'en'],
     description: FACT[lang],
     publisher: { '@id': ORG_ID },
+    potentialAction: {
+      '@type': 'SearchAction',
+      target: { '@type': 'EntryPoint', urlTemplate: `${absUrl(localePath(lang, '/directory/'))}?q={search_term_string}` },
+      'query-input': 'required name=search_term_string',
+    },
   };
 }
 
@@ -65,9 +70,9 @@ export function itemList(lang, name, entries) {
 }
 
 /** A browse page (door, industry, task, tool): CollectionPage with an ItemList inside. */
-export function collectionPage(lang, path, name, description, entries) {
+export function collectionPage(lang, path, name, description, entries, dateModified) {
   const url = absUrl(localePath(lang, path));
-  return {
+  const out = {
     '@context': 'https://schema.org',
     '@type': 'CollectionPage',
     '@id': `${url}#page`,
@@ -78,10 +83,35 @@ export function collectionPage(lang, path, name, description, entries) {
     isPartOf: { '@id': SITE_ID },
     mainEntity: itemList(lang, name, entries),
   };
+  if (dateModified) out.dateModified = dateModified;
+  return out;
+}
+
+/** A hub page whose items are pages (industries, companies, tools), not entries: CollectionPage + ItemList of URLs. */
+export function hubPage(lang, path, name, description, links, dateModified) {
+  const url = absUrl(localePath(lang, path));
+  const out = {
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    '@id': `${url}#page`,
+    url,
+    name,
+    description,
+    inLanguage: lang,
+    isPartOf: { '@id': SITE_ID },
+    mainEntity: {
+      '@type': 'ItemList',
+      name,
+      numberOfItems: links.length,
+      itemListElement: links.map((l, i) => ({ '@type': 'ListItem', position: i + 1, url: absUrl(l.href), name: l.name })),
+    },
+  };
+  if (dateModified) out.dateModified = dateModified;
+  return out;
 }
 
 /** A company page: Organization with links to its own website, GitHub and Hugging Face. */
-export function companyLd(c, lang) {
+export function companyLd(c, lang, logo) {
   const url = absUrl(localePath(lang, `/company/${c.id}/`));
   const sameAs = [c.website, c.github, c.huggingface].filter(Boolean);
   const ld = {
@@ -94,7 +124,8 @@ export function companyLd(c, lang) {
     mainEntityOfPage: url,
   };
   if (sameAs.length) ld.sameAs = sameAs;
-  if (c.country) ld.address = { '@type': 'PostalAddress', addressCountry: c.country };
+  if (logo) ld.logo = absUrl(logo);
+  if (c.country && /^[A-Z]{2}$/.test(c.country)) ld.address = { '@type': 'PostalAddress', addressCountry: c.country };
   if (!ld.alternateName) delete ld.alternateName;
   return ld;
 }
@@ -119,7 +150,7 @@ function schemaType(e) {
 }
 
 /** Structured data for one entry page. */
-export function entryLd(e, lang) {
+export function entryLd(e, lang, company) {
   const type = schemaType(e);
   const url = absUrl(localePath(lang, `/entry/${e.id}/`));
   const ld = {
@@ -134,7 +165,9 @@ export function entryLd(e, lang) {
     keywords: [typeOne(e.type, 'en'), ...e.tags].join(', '),
     genre: typeLabel(e.type, lang),
     spatialCoverage: e.regions.map((r) => regionLabel(r, lang)),
-    publisher: { '@type': 'Organization', name: e.publisher },
+    publisher: company
+      ? { '@type': 'Organization', '@id': `${absUrl(localePath(lang, `/company/${company.id}/`))}#org`, name: company.name[lang], url: company.website || absUrl(localePath(lang, `/company/${company.id}/`)) }
+      : { '@type': 'Organization', name: e.publisher },
     dateCreated: e.added,
     dateModified: e.last_checked,
     isPartOf: { '@id': SITE_ID },

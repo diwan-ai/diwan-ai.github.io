@@ -1,0 +1,131 @@
+---
+// One filter panel for long lists (the directory and the door pages): search, industry, task, type, status.
+// It filters the .entry-item cards inside the element with id={scope}.
+// Without JS the panel is hidden (all cards show), and the hub links under it still work.
+import { t, localePath, TYPES } from '../lib/i18n.js';
+import { getCatalog } from '../lib/catalog.js';
+
+// Search synonyms: a word from one group also finds the other words of its group (Arabic and English).
+const SYNONYMS = [
+  ['متجر', 'متاجر', 'تجارة', 'store', 'shop', 'ecommerce', 'e-commerce', 'سلة', 'salla', 'زد', 'zid'],
+  ['دفع', 'مدفوعات', 'الدفع', 'payment', 'payments', 'pay', 'fintech', 'تقنية مالية'],
+  ['فاتورة', 'فواتير', 'فوترة', 'invoice', 'invoicing', 'e-invoicing', 'zatca', 'زاتكا', 'الزكاة'],
+  ['تسويق', 'إعلان', 'إعلانات', 'حملات', 'marketing', 'ads', 'advertising', 'campaign'],
+  ['قرآن', 'القرآن', 'حديث', 'quran', 'hadith', 'islamic', 'إسلامي'],
+  ['كلام', 'صوت', 'speech', 'voice', 'asr', 'tts'],
+  ['ترجمة', 'ترجم', 'translate', 'translation'],
+  ['حكومة', 'حكومي', 'government', 'open data', 'بيانات مفتوحة'],
+  ['واتساب', 'واتس', 'whatsapp', 'رسائل', 'messaging', 'sms'],
+  ['نموذج', 'نماذج', 'model', 'models', 'llm'],
+];
+
+interface Props { lang: 'ar' | 'en'; items: any[]; scope: string }
+const { lang, items, scope } = Astro.props;
+const L = t(lang);
+const cat = await getCatalog();
+const countIn = (field: string, id: string) => items.filter((e) => e[field].includes(id)).length;
+const industries = cat.facets.industry
+  .map((f) => ({ id: f.id, name: f[lang], n: countIn('industries', f.id) }))
+  .filter((f) => f.n > 0)
+  .sort((a, b) => Number(a.id === 'general') - Number(b.id === 'general') || b.n - a.n);
+const tasks = cat.facets.task
+  .map((f) => ({ id: f.id, name: f[lang], n: countIn('tasks', f.id) }))
+  .filter((f) => f.n > 0)
+  .sort((a, b) => b.n - a.n);
+const types = TYPES.map((ty) => ({ id: ty.id, name: ty[lang], n: items.filter((e) => e.type === ty.id).length })).filter((x) => x.n > 0);
+const strings = JSON.stringify({ showing: L.showing, syn: SYNONYMS, scope });
+---
+<noscript><style>.filters { display: none; }</style></noscript>
+<form class="filters" id="filters" role="search" aria-label={L.filtersTitle} action={localePath(lang, '/directory/')} method="get" onsubmit="return false">
+  <label class="field field-search">{L.search}
+    <input type="search" id="search" name="q" placeholder={L.searchPh} autocomplete="off" />
+  </label>
+  {industries.length > 1 && (
+    <label class="field">{L.filterIndustry}
+      <select name="industry">
+        <option value="">{L.allSectors}</option>
+        {industries.map((f) => <option value={f.id}>{f.name} ({f.n})</option>)}
+      </select>
+    </label>
+  )}
+  {tasks.length > 1 && (
+    <label class="field">{L.filterTask}
+      <select name="task">
+        <option value="">{L.allTasks}</option>
+        {tasks.map((f) => <option value={f.id}>{f.name} ({f.n})</option>)}
+      </select>
+    </label>
+  )}
+  {types.length > 1 && (
+    <label class="field">{L.type}
+      <select name="type">
+        <option value="">{L.allTypes}</option>
+        {types.map((ty) => <option value={ty.id}>{ty.name} ({ty.n})</option>)}
+      </select>
+    </label>
+  )}
+  <label class="field">{L.status}
+    <select name="official">
+      <option value="">{L.all}</option>
+      <option value="1">{L.official}</option>
+      <option value="0">{L.community}</option>
+    </select>
+  </label>
+  <div class="filter-foot">
+    <p class="muted" id="filter-count" aria-live="polite"></p>
+    <p class="filter-hubs">{L.browseHubs} <a href={localePath(lang, '/industry/')}>{L.industries}</a> · <a href={localePath(lang, '/industry/#tasks')}>{L.tasks}</a> · <a href={localePath(lang, '/company/')}>{L.companies}</a></p>
+    <button type="reset" class="filter-reset">{L.reset}</button>
+  </div>
+</form>
+
+<script is:inline define:vars={{ strings }}>
+  // Optional filter. The page is complete without it. It runs after the page is parsed (the cards come after the panel).
+  function diwanFilter() {
+    var S = JSON.parse(strings);
+    var form = document.getElementById('filters');
+    var root = document.getElementById(S.scope);
+    if (!form || !root) return;
+    var items = Array.prototype.slice.call(root.querySelectorAll('.entry-item'));
+    var groups = Array.prototype.slice.call(root.querySelectorAll('[data-group]'));
+    var count = document.getElementById('filter-count');
+    var none = document.getElementById('no-results');
+    // Make Arabic search forgiving: alef forms, taa marbuta, alef maqsura, tashkeel.
+    function norm(s) {
+      return s.toLowerCase().replace(/[ً-ْـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي');
+    }
+    items.forEach(function (li) { li._s = norm(li.dataset.search || ''); });
+    var syn = S.syn.map(function (g) { return g.map(norm); });
+    // Each query word becomes a list of words to try: the word itself, plus its synonyms.
+    function variants(w) {
+      var out = [w];
+      syn.forEach(function (g) {
+        if (w.length > 1 && g.some(function (x) { return x === w || (w.length > 2 && x.indexOf(w) === 0); })) out = out.concat(g);
+      });
+      return out;
+    }
+    function has(list, v) { return !v || (' ' + list + ' ').indexOf(' ' + v + ' ') > -1; }
+    function val(name) { return form[name] ? form[name].value : ''; }
+    function apply() {
+      var words = norm(form.q.value).split(/\s+/).filter(Boolean).map(variants);
+      var ind = val('industry'), task = val('task'), ty = val('type'), of = val('official'), shown = 0;
+      items.forEach(function (li) {
+        var ok = has(li.dataset.industries, ind) && has(li.dataset.tasks, task) &&
+          (!ty || li.dataset.type === ty) && (!of || li.dataset.official === of) &&
+          words.every(function (vs) { return vs.some(function (w) { return li._s.indexOf(w) > -1; }); });
+        li.hidden = !ok;
+        if (ok) shown++;
+      });
+      groups.forEach(function (g) { g.hidden = !g.querySelector('.entry-item:not([hidden])'); });
+      count.textContent = S.showing + ': ' + shown + ' / ' + items.length;
+      if (none) none.hidden = shown > 0;
+    }
+    form.addEventListener('input', apply);
+    form.addEventListener('reset', function () { setTimeout(apply, 0); });
+    var p = new URLSearchParams(location.search);
+    ['q', 'industry', 'task', 'type', 'official'].forEach(function (k) { if (p.get(k) && form[k]) form[k].value = p.get(k); });
+    apply();
+    if (location.hash === '#search') form.q.focus();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', diwanFilter);
+  else diwanFilter();
+</script>

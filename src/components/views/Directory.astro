@@ -1,27 +1,16 @@
 ---
-// Directory page: all entries grouped by type.
-// Without JS: every entry shows, and the type links go to the type pages.
-// With JS: a small inline script runs the search and filters (the form is hidden by <noscript> CSS without JS, so no layout shift).
+// Directory page: audience tabs, one filter panel, then all entries grouped by type.
+// Without JS: every entry shows, and the group titles link to the type pages.
 import Base from '../../layouts/Base.astro';
 import Icon from '../Icon.astro';
 import EntryCard from '../EntryCard.astro';
+import PageHead from '../PageHead.astro';
+import AudienceTabs from '../AudienceTabs.astro';
+import FilterPanel from '../FilterPanel.astro';
 import { getEntries, getText, REPO_BLOB } from '../../lib/data.js';
 import { cleanDoc, sections, clip } from '../../lib/md.js';
-import { t, localePath, countByType, regionLabel } from '../../lib/i18n.js';
-import { itemList } from '../../lib/seo.js';
-import { getCatalog, facetPath } from '../../lib/catalog.js';
-
-// Search synonyms: a word from one group also finds the other words of its group (Arabic and English).
-const SYNONYMS = [
-  ['متجر', 'متاجر', 'تجارة', 'store', 'shop', 'ecommerce', 'e-commerce', 'سلة', 'salla', 'زد', 'zid'],
-  ['دفع', 'مدفوعات', 'الدفع', 'payment', 'payments', 'pay', 'fintech', 'تقنية مالية'],
-  ['فاتورة', 'فواتير', 'invoice', 'invoicing', 'e-invoicing', 'zatca', 'زاتكا', 'الزكاة'],
-  ['تسويق', 'إعلان', 'إعلانات', 'حملات', 'marketing', 'ads', 'advertising', 'campaign'],
-  ['قرآن', 'القرآن', 'حديث', 'quran', 'hadith', 'islamic', 'إسلامي'],
-  ['كلام', 'صوت', 'speech', 'voice', 'asr', 'tts'],
-  ['ترجمة', 'ترجم', 'translate', 'translation'],
-  ['حكومة', 'حكومي', 'government', 'open data', 'بيانات مفتوحة'],
-];
+import { t, localePath, countByType } from '../../lib/i18n.js';
+import { itemList, breadcrumbs } from '../../lib/seo.js';
 
 interface Props { lang: 'ar' | 'en' }
 const { lang } = Astro.props;
@@ -30,133 +19,35 @@ const entries = await getEntries();
 const readme = cleanDoc(await getText('readme', lang), REPO_BLOB.diwan);
 const lead = sections(readme.body).intro;
 const groups = countByType(entries).map((ty) => ({ ...ty, items: entries.filter((e) => e.type === ty.id) }));
-const regions = [...new Set(entries.flatMap((e) => e.regions))].sort((a, b) => regionLabel(a, lang).localeCompare(regionLabel(b, lang), lang));
 const officialCount = entries.filter((e) => e.official).length;
 const title = lang === 'ar' ? 'دليل ديوان' : 'The Diwan directory';
 const description = clip(`${lead} ${L.entriesCount}: ${entries.length}.`);
-const strings = JSON.stringify({ showing: L.showing, syn: SYNONYMS });
-const cat = await getCatalog();
-const industries = cat.facets.industry.filter((f) => f.count > 0);
-const tasks = cat.facets.task.filter((f) => f.count > 0);
+const path = '/directory/';
+const crumbs = [{ name: L.home, href: localePath(lang, '/') }, { name: L.directory, href: localePath(lang, path) }];
 ---
-<Base lang={lang} path="/directory/" title={title} description={description} mdTwin={localePath(lang, '/directory.md')} jsonld={[itemList(lang, title, entries)]}>
+<Base lang={lang} path={path} title={title} description={description} mdTwin={localePath(lang, '/directory.md')} jsonld={[itemList(lang, title, entries), breadcrumbs(crumbs)]}>
   <div class="wrap">
-    <header class="page-head">
-      <p class="eyebrow"><Icon name="list" size={16} /> {L.directory}</p>
-      <h1>{title}</h1>
-      <p class="answer">{lead}</p>
+    <PageHead lang={lang} crumbs={crumbs} eyebrow={L.directory} icon="list" title={title} lead={lead}>
       <p class="muted">{L.entriesCount}: <strong>{entries.length}</strong> · {L.officialCount}: <strong>{officialCount}</strong> · {L.typesCount}: <strong>{groups.length}</strong></p>
-    </header>
+    </PageHead>
 
-    <nav aria-label={L.byType}>
-      <ul class="type-nav">
-        {groups.map((g) => (
-          <li><a href={localePath(lang, `/type/${g.id}/`)}><Icon name={g.id} size={18} /> {g[lang]} <span class="count">{g.count}</span></a></li>
-        ))}
-      </ul>
-    </nav>
+    <AudienceTabs lang={lang} active="all" />
+    <FilterPanel lang={lang} items={entries} scope="results" />
 
-    {industries.length > 0 && (
-      <details class="panel" style="margin-block-end:1rem">
-        <summary style="cursor:pointer;font-weight:700;min-height:32px">{L.browseByIndustry} · {L.tasks}</summary>
-        <h2 style="font-size:1rem;margin-block-start:0.75rem">{L.industries}</h2>
-        <ul class="type-nav">{industries.map((f) => <li><a href={localePath(lang, facetPath('industry', f.id))}>{f[lang]} <span class="count">{f.count}</span></a></li>)}</ul>
-        {tasks.length > 0 && <>
-          <h2 style="font-size:1rem">{L.tasks}</h2>
-          <ul class="type-nav">{tasks.map((f) => <li><a href={localePath(lang, facetPath('task', f.id))}>{f[lang]} <span class="count">{f.count}</span></a></li>)}</ul>
-        </>}
-      </details>
-    )}
-
-    <noscript><style>#filters { display: none; }</style></noscript>
-    <form class="filters" id="filters" role="search" aria-label={L.search} onsubmit="return false">
-      <label class="field">{L.search}
-        <input type="search" name="q" placeholder={L.searchPh} autocomplete="off" />
-      </label>
-      <label class="field">{L.type}
-        <select name="type">
-          <option value="">{L.all}</option>
-          {groups.map((g) => <option value={g.id}>{g[lang]}</option>)}
-        </select>
-      </label>
-      <label class="field">{L.region}
-        <select name="region">
-          <option value="">{L.all}</option>
-          {regions.map((r) => <option value={r}>{regionLabel(r, lang)}</option>)}
-        </select>
-      </label>
-      <label class="field">{L.status}
-        <select name="official">
-          <option value="">{L.all}</option>
-          <option value="1">{L.official}</option>
-          <option value="0">{L.community}</option>
-        </select>
-      </label>
-      <div class="filter-foot">
-        <p class="muted" id="filter-count" aria-live="polite" style="margin:0"></p>
-        <button type="reset" class="filter-reset">{L.reset}</button>
-      </div>
-    </form>
-
-    {groups.map((g) => (
-      <section class="group" id={g.id} data-group={g.id} aria-labelledby={`g-${g.id}`}>
-        <h2 class="group-title" id={`g-${g.id}`}>
-          <span class="card-icon"><Icon name={g.id} size={22} /></span>
-          <a href={localePath(lang, `/type/${g.id}/`)} style="color:inherit;text-decoration:none">{g[lang]}</a>
-          <span class="count">({g.count})</span>
-        </h2>
-        <ul class="cards">
-          {g.items.map((e) => <EntryCard e={e} lang={lang} showType={false} />)}
-        </ul>
-      </section>
-    ))}
-    <p class="no-results" id="no-results" hidden>{L.noResults}</p>
+    <div id="results">
+      {groups.map((g) => (
+        <section class="group" id={g.id} data-group={g.id} aria-labelledby={`g-${g.id}`}>
+          <h2 class="group-title" id={`g-${g.id}`}>
+            <span class="card-icon"><Icon name={g.id} size={22} /></span>
+            <a href={localePath(lang, `/type/${g.id}/`)}>{g[lang]}</a>
+            <span class="count">{g.count}</span>
+          </h2>
+          <ul class="cards">
+            {g.items.map((e) => <EntryCard e={e} lang={lang} showType={false} />)}
+          </ul>
+        </section>
+      ))}
+      <p class="no-results" id="no-results" hidden>{L.noResults}</p>
+    </div>
   </div>
-
-  <script is:inline define:vars={{ strings }}>
-    // Optional filter. The page is complete without it.
-    (function () {
-      var S = JSON.parse(strings);
-      var form = document.getElementById('filters');
-      if (!form) return;
-      var items = Array.prototype.slice.call(document.querySelectorAll('.entry-item'));
-      var groups = Array.prototype.slice.call(document.querySelectorAll('[data-group]'));
-      var count = document.getElementById('filter-count');
-      var none = document.getElementById('no-results');
-      // Make Arabic search forgiving: alef forms, taa marbuta, alef maqsura, tashkeel.
-      function norm(s) {
-        return s.toLowerCase().replace(/[ً-ْـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي');
-      }
-      items.forEach(function (li) { li._s = norm(li.dataset.search || ''); });
-      var groupsSyn = S.syn.map(function (g) { return g.map(norm); });
-      // Each query word becomes a list of words to try: the word itself, plus its synonyms.
-      function variants(w) {
-        var out = [w];
-        groupsSyn.forEach(function (g) {
-          if (w.length > 1 && g.some(function (x) { return x === w || (w.length > 2 && x.indexOf(w) === 0); })) out = out.concat(g);
-        });
-        return out;
-      }
-      function apply() {
-        var words = norm(form.q.value).split(/\s+/).filter(Boolean).map(variants);
-        var ty = form.type.value, rg = form.region.value, of = form.official.value, shown = 0;
-        items.forEach(function (li) {
-          var ok = (!ty || li.dataset.type === ty) &&
-            (!rg || (' ' + li.dataset.regions + ' ').indexOf(' ' + rg + ' ') > -1) &&
-            (!of || li.dataset.official === of) &&
-            words.every(function (vs) { return vs.some(function (w) { return li._s.indexOf(w) > -1; }); });
-          li.hidden = !ok;
-          if (ok) shown++;
-        });
-        groups.forEach(function (g) { g.hidden = !g.querySelector('.entry-item:not([hidden])'); });
-        count.textContent = S.showing + ': ' + shown + ' / ' + items.length;
-        none.hidden = shown > 0;
-      }
-      form.addEventListener('input', apply);
-      form.addEventListener('reset', function () { setTimeout(apply, 0); });
-      var p = new URLSearchParams(location.search);
-      ['q', 'type', 'region', 'official'].forEach(function (k) { if (p.get(k) && form[k]) form[k].value = p.get(k); });
-      apply();
-    })();
-  </script>
 </Base>

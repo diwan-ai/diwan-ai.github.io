@@ -1,0 +1,20 @@
+---
+// The audience tabs: All, Work, Developers, Researchers, Companies. Same bar on the directory and on each door page.
+import { t, localePath } from '../lib/i18n.js';
+import { getCatalog } from '../lib/catalog.js';
+interface Props { lang: 'ar' | 'en'; active: string }
+const { lang, active } = Astro.props;
+const L = t(lang);
+const { doors } = await getCatalog();
+const tabs = [
+  { id: 'all', name: L.tabAll, href: '/directory/' },
+  ...doors.map((d) => ({ id: d.id, name: L.tabs[d.id] || d[lang], href: `/for/${d.id}/` })),
+];
+---
+<nav class="aud-tabs" aria-label={L.tabsLabel}>
+  <ul>
+    {tabs.map((tb) => (
+      <li><a href={localePath(lang, tb.href)} aria-current={tb.id === active ? 'page' : undefined}>{tb.name}</a></li>
+    ))}
+  </ul>
+</nav>

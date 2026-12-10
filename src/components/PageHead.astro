@@ -1,0 +1,16 @@
+---
+// The same header on every inner page: breadcrumbs, eyebrow, H1, lead. Extra content goes in the slot.
+import Icon from './Icon.astro';
+import Crumbs from './Crumbs.astro';
+import { t } from '../lib/i18n.js';
+interface Props { lang: 'ar' | 'en'; crumbs?: { name: string; href: string }[]; eyebrow?: string; icon?: string; title: string; lead?: string }
+const { lang, crumbs, eyebrow, icon, title, lead } = Astro.props;
+const L = t(lang);
+---
+<header class="page-head">
+  {crumbs && crumbs.length > 1 && <Crumbs items={crumbs} label={L.breadcrumbs} />}
+  {eyebrow && <p class="eyebrow">{icon && <Icon name={icon} size={16} />} {eyebrow}</p>}
+  <h1>{title}</h1>
+  {lead && <p class="answer">{lead}</p>}
+  <slot />
+</header>

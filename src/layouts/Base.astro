@@ -13,7 +13,7 @@ import la700 from '@fontsource/ibm-plex-sans-arabic/files/ibm-plex-sans-arabic-l
 import Icon from '../components/Icon.astro';
 import { t, other, dir, localePath, absUrl, ogLocale, REPO, GITHUB } from '../lib/i18n.js';
 import { ldJson, organization, website } from '../lib/seo.js';
-import { getCatalog } from '../lib/catalog.js';
+import { fitDesc, fitTitle } from '../lib/md.js';
 
 interface Props {
   lang: 'ar' | 'en';
@@ -32,22 +32,24 @@ const L = t(lang);
 const o = other(lang);
 const here = localePath(lang, path);
 const canonical = absUrl(here);
-const altUrl = localePath(o, path);
-const fullTitle = path === '/' ? title : `${title} | ${L.siteName}`;
+const altUrl = noindex ? localePath(o, '/') : localePath(o, path);
+const fullTitle = path === '/' ? fitTitle(title, L.siteName).replace(` | ${L.siteName}`, '') : fitTitle(title, L.siteName);
+const metaDesc = fitDesc(description, L.descFill);
 const ogImg = absUrl(ogImage);
 const isPng = ogImage.endsWith('.png');
 const preload = lang === 'ar' ? [ar400, ar700] : [la400, la700];
 const allLd = [organization(lang), website(lang), ...jsonld];
-// The 4 doors sit in a "For you" menu. It is a <details> element, so it works without JS.
-const { doors } = await getCatalog();
-const navAfter = [
-  { key: 'directory', href: '/directory/' },
-  { key: 'index', href: '/agent-ready-index/' },
-  { key: 'contribute', href: '/about/' },
+// Main menu, the same on every page. Each item also lights up on the pages that belong under it.
+const nav = [
+  { key: 'directory', href: '/directory/', under: ['/directory/', '/for/', '/entry/', '/type/', '/works-with/'] },
+  { key: 'industries', href: '/industry/', under: ['/industry/', '/task/'] },
+  { key: 'companies', href: '/company/', under: ['/company/'] },
+  { key: 'navIndex', href: '/agent-ready-index/', under: ['/agent-ready-index/'] },
+  { key: 'about', href: '/about/', under: ['/about/', '/manifesto/', '/governance/', '/faq/'] },
 ];
-const browse = ['/entry/', '/type/', '/industry/', '/task/', '/works-with/', '/company/'];
-const isActive = (href: string) => (href === '/' ? path === '/' : path.startsWith(href) || (href === '/directory/' && browse.some((b) => path.startsWith(b))));
-const inDoors = path.startsWith('/for/');
+const isActive = (n: { under: string[] }) => n.under.some((u) => path.startsWith(u));
+const searchHref = localePath(lang, '/directory/#search');
+const contributeHref = localePath(lang, '/about/#contribute');
 ---
 <!doctype html>
 <html lang={lang} dir={dir(lang)}>
@@ -55,7 +57,7 @@ const inDoors = path.startsWith('/for/');
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{fullTitle}</title>
-    <meta name="description" content={description} />
+    <meta name="description" content={metaDesc} />
     {noindex ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonical} />}
     {!noindex && <link rel="alternate" hreflang="ar" href={absUrl(localePath('ar', path))} />}
     {!noindex && <link rel="alternate" hreflang="en" href={absUrl(localePath('en', path))} />}
@@ -72,7 +74,7 @@ const inDoors = path.startsWith('/for/');
     <meta property="og:site_name" content={L.siteName} />
     <meta property="og:type" content={ogType} />
     <meta property="og:title" content={fullTitle} />
-    <meta property="og:description" content={description} />
+    <meta property="og:description" content={metaDesc} />
     <meta property="og:url" content={canonical} />
     <meta property="og:image" content={ogImg} />
     <meta property="og:image:width" content={isPng ? '1200' : '1280'} />
@@ -82,7 +84,7 @@ const inDoors = path.startsWith('/for/');
     <meta property="og:locale:alternate" content={ogLocale(o)} />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={fullTitle} />
-    <meta name="twitter:description" content={description} />
+    <meta name="twitter:description" content={metaDesc} />
     <meta name="twitter:image" content={ogImg} />
     <meta name="twitter:image:alt" content={ogImageAlt || L.imageAlt} />
 
@@ -98,43 +100,29 @@ const inDoors = path.startsWith('/for/');
         </a>
         <nav class="nav-desktop" aria-label={L.menu}>
           <ul>
-            <li><a href={localePath(lang, '/')} aria-current={isActive('/') ? 'page' : undefined}>{L.home}</a></li>
-            <li>
-              <details class="nav-drop">
-                <summary class={inDoors ? 'is-current' : undefined}>{L.forYou} <Icon name="chevron" size={16} /></summary>
-                <ul>
-                  {doors.map((d) => (
-                    <li><a href={localePath(lang, `/for/${d.id}/`)} aria-current={path === `/for/${d.id}/` ? 'page' : undefined}><Icon name={`door-${d.id}`} size={18} /> {d[lang]}</a></li>
-                  ))}
-                </ul>
-              </details>
-            </li>
-            {navAfter.map((n) => (
-              <li><a href={localePath(lang, n.href)} aria-current={isActive(n.href) ? 'page' : undefined}>{L[n.key]}</a></li>
+            {nav.map((n) => (
+              <li><a href={localePath(lang, n.href)} aria-current={isActive(n) ? 'page' : undefined}>{L[n.key]}</a></li>
             ))}
           </ul>
         </nav>
-        <a class="lang-switch" href={altUrl} hreflang={o} lang={o}><Icon name="globe" size={18} /><span>{L.switchLang}</span></a>
-        <details class="nav-mobile">
-          <summary aria-label={L.menu}><Icon name="menu" size={24} /><span class="sr-only">{L.menu}</span></summary>
-          <nav aria-label={L.menu}>
-            <ul>
-              <li><a href={localePath(lang, '/')} aria-current={isActive('/') ? 'page' : undefined}>{L.home}</a></li>
-              <li class="nav-group">
-                <span class="nav-group-title">{L.forYou}</span>
-                <ul>
-                  {doors.map((d) => (
-                    <li><a href={localePath(lang, `/for/${d.id}/`)} aria-current={path === `/for/${d.id}/` ? 'page' : undefined}><Icon name={`door-${d.id}`} size={18} /> {d[lang]}</a></li>
-                  ))}
-                </ul>
-              </li>
-              {navAfter.map((n) => (
-                <li><a href={localePath(lang, n.href)} aria-current={isActive(n.href) ? 'page' : undefined}>{L[n.key]}</a></li>
-              ))}
-              <li><a href={altUrl} hreflang={o} lang={o}><Icon name="globe" size={18} /> {L.switchLang}</a></li>
-            </ul>
-          </nav>
-        </details>
+        <div class="header-tools">
+          <a class="icon-btn" href={searchHref} aria-label={L.search}><Icon name="search" size={20} /></a>
+          <a class="btn-contribute" href={contributeHref}>{L.contribute}</a>
+          <a class="lang-switch" href={altUrl} hreflang={o} lang={o}><Icon name="globe" size={18} /><span>{L.switchLang}</span></a>
+          <details class="nav-mobile">
+            <summary aria-label={L.menu}><Icon name="menu" size={24} /><span class="sr-only">{L.menu}</span></summary>
+            <nav aria-label={L.menu}>
+              <ul>
+                {nav.map((n) => (
+                  <li><a href={localePath(lang, n.href)} aria-current={isActive(n) ? 'page' : undefined}>{L[n.key]}</a></li>
+                ))}
+                <li><a href={searchHref}><Icon name="search" size={18} /> {L.search}</a></li>
+                <li><a href={contributeHref}>{L.contribute}</a></li>
+                <li><a href={altUrl} hreflang={o} lang={o}><Icon name="globe" size={18} /> {L.switchLang}</a></li>
+              </ul>
+            </nav>
+          </details>
+        </div>
       </div>
       <div class="motif-strip" aria-hidden="true"></div>
     </header>
@@ -156,6 +144,8 @@ const inDoors = path.startsWith('/for/');
         <nav aria-label={L.about}>
           <ul class="footer-links">
             <li><a href={localePath(lang, '/directory/')}>{L.directory}</a></li>
+            <li><a href={localePath(lang, '/industry/')}>{L.industries}</a></li>
+            <li><a href={localePath(lang, '/company/')}>{L.companies}</a></li>
             <li><a href={localePath(lang, '/agent-ready-index/')}>{L.index}</a></li>
             <li><a href={localePath(lang, '/manifesto/')}>{L.manifesto}</a></li>
             <li><a href={localePath(lang, '/governance/')}>{L.governance}</a></li>

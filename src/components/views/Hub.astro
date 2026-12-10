@@ -1,0 +1,87 @@
+---
+// Hub pages for the browse groups: /industry/ (industries + tasks), /task/ (tasks), /works-with/ (tools).
+// Each hub links to every child page that has entries.
+import Base from '../../layouts/Base.astro';
+import Icon from '../Icon.astro';
+import PageHead from '../PageHead.astro';
+import { getCatalog, facetPath, industriesSorted } from '../../lib/catalog.js';
+import { t, localePath } from '../../lib/i18n.js';
+import { hubPage, breadcrumbs } from '../../lib/seo.js';
+import { clip } from '../../lib/md.js';
+
+interface Props { lang: 'ar' | 'en'; kind: 'industry' | 'task' | 'works-with' }
+const { lang, kind } = Astro.props;
+const L = t(lang);
+const cat = await getCatalog();
+const industries = industriesSorted(cat);
+const tasks = cat.facets.task.filter((f) => f.count > 0).sort((a, b) => b.count - a.count);
+const tools = cat.facets['works-with'].filter((f) => f.count > 0).sort((a, b) => b.count - a.count);
+const path = kind === 'industry' ? '/industry/' : kind === 'task' ? '/task/' : '/works-with/';
+const title = kind === 'industry' ? L.industriesHubTitle : kind === 'task' ? L.tasksHubTitle : L.toolsHubTitle;
+const hubLabel = kind === 'industry' ? L.industries : kind === 'task' ? L.tasks : L.worksWith;
+const crumbs = [{ name: L.home, href: localePath(lang, '/') }, { name: hubLabel, href: localePath(lang, path) }];
+const main = kind === 'industry' ? industries : kind === 'task' ? tasks : tools;
+const n = main.length;
+const total = new Set(main.flatMap((f) => f.items.map((e: any) => e.id))).size;
+// Answer-first: one sentence that says what this page is.
+const answer = lang === 'ar'
+  ? {
+      industry: `تجمع صفحة القطاعات في ديوان ${total} موردًا للذكاء الاصطناعي العربي، مرتّبة حسب القطاع (عدد القطاعات: ${n})، ومعها ${tasks.length} مهمة عملية يمكنك البدء بها.`,
+      task: `ترتّب هذه الصفحة موارد الذكاء الاصطناعي العربي في ديوان حسب المهمة العملية (عدد المهام: ${n})، مثل كتابة المحتوى والترجمة والفوترة الإلكترونية.`,
+      'works-with': `تعرض هذه الصفحة ${total} موردًا عربيًا في ديوان حسب الأداة التي تعمل معها (عدد الأدوات: ${n})، مثل Claude وChatGPT وCursor.`,
+    }[kind]
+  : {
+      industry: `Diwan lists ${total} Arabic AI resources across ${n} industries, from e-commerce to government, plus ${tasks.length} tasks you can start with.`,
+      task: `Diwan sorts Arabic AI resources by ${n} practical tasks, such as writing content, translation and e-invoicing.`,
+      'works-with': `Diwan lists ${total} Arabic AI resources by the tool they work with, across ${n} tools such as Claude, ChatGPT and Cursor.`,
+    }[kind];
+const lead = kind === 'industry' ? L.industriesHubLead : kind === 'task' ? L.tasksHubLead : L.toolsHubLead;
+const description = clip(`${answer} ${lead}`);
+const updated = cat.entries.map((e) => e.last_checked).sort().at(-1) || '';
+const links = (kind === 'industry' ? [...industries, ...tasks] : main).map((f) => ({ name: f[lang], href: localePath(lang, facetPath(f.kind, f.id)) }));
+const iconOf = (f: any) => (kind === 'industry' ? `ind-${f.id}` : kind === 'task' ? 'skill' : 'plug');
+---
+<Base lang={lang} path={path} title={title} description={description} mdTwin={kind === 'industry' ? localePath(lang, '/industry.md') : undefined} jsonld={[hubPage(lang, path, title, description, links, updated), breadcrumbs(crumbs)]}>
+  <div class="wrap">
+    <PageHead lang={lang} crumbs={crumbs} eyebrow={hubLabel} icon={kind === 'industry' ? 'grid' : kind === 'task' ? 'skill' : 'plug'} title={title} lead={answer}>
+      <p class="muted">{lead} · {L.lastUpdated}: <time datetime={updated}>{updated}</time></p>
+    </PageHead>
+
+    <section class="section section-first" aria-labelledby="hub-main">
+      <h2 id="hub-main" class={kind === 'industry' ? undefined : 'sr-only'}>{hubLabel}</h2>
+      <ul class="tiles tiles-icon">
+        {main.map((f) => (
+          <li>
+            <a class="tile" href={localePath(lang, facetPath(f.kind, f.id))}>
+              <span class="tile-icon"><Icon name={iconOf(f)} size={22} /></span>
+              <span class="tile-name">{f[lang]}</span>
+              <span class="count">{f.count}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+
+    {kind === 'industry' && tasks.length > 0 && (
+      <section class="section" id="tasks" aria-labelledby="tasks-title">
+        <div class="section-head">
+          <h2 id="tasks-title">{L.tasks}</h2>
+          <a class="link-arrow" href={localePath(lang, '/task/')}>{L.allTasks} <Icon name="arrow" size={18} /></a>
+        </div>
+        <ul class="chip-nav">
+          {tasks.map((f) => <li><a href={localePath(lang, facetPath('task', f.id))}>{f[lang]} <span class="count">{f.count}</span></a></li>)}
+        </ul>
+      </section>
+    )}
+
+    <nav class="section" aria-label={L.browseHubs}>
+      <ul class="chip-nav">
+        {kind !== 'industry' && <li><a href={localePath(lang, '/industry/')}>{L.industries}</a></li>}
+        {kind !== 'task' && <li><a href={localePath(lang, '/task/')}>{L.tasks}</a></li>}
+        {kind !== 'works-with' && <li><a href={localePath(lang, '/works-with/')}>{L.worksWith}</a></li>}
+        <li><a href={localePath(lang, '/company/')}>{L.companies}</a></li>
+        <li><a href={localePath(lang, '/directory/')}>{L.directory}</a></li>
+      </ul>
+    </nav>
+  </div>
+</Base>

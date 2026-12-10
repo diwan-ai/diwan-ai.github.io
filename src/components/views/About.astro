@@ -3,6 +3,7 @@
 import Base from '../../layouts/Base.astro';
 import Icon from '../Icon.astro';
 import FactBox from '../FactBox.astro';
+import PageHead from '../PageHead.astro';
 import { getText, REPO_BLOB } from '../../lib/data.js';
 import { cleanDoc, sections, render, clip } from '../../lib/md.js';
 import { t, localePath, REPO } from '../../lib/i18n.js';
@@ -23,16 +24,12 @@ const title = lang === 'ar' ? 'عن ديوان وكيف تساهم' : 'About Diw
 const contributeUrl = `${REPO}/blob/main/${lang === 'ar' ? 'CONTRIBUTING.md' : 'CONTRIBUTING.en.md'}`;
 const ld = { '@context': 'https://schema.org', '@type': 'AboutPage', name: title, inLanguage: lang, about: { '@id': 'https://diwan-ai.github.io/#organization' } };
 ---
-<Base lang={lang} path={path} title={title} description={clip(FACT[lang])} mdTwin={localePath(lang, '/about.md')} jsonld={[ld, breadcrumbs(crumbs)]}>
+<Base lang={lang} path={path} title={title} description={clip(`${title}. ${rs.intro}`)} mdTwin={localePath(lang, '/about.md')} jsonld={[ld, breadcrumbs(crumbs)]}>
   <div class="wrap">
-    <header class="page-head">
-      <p class="eyebrow"><Icon name="users" size={16} /> {L.about}</p>
-      <h1>{title}</h1>
-      <p class="answer">{rs.intro}</p>
-    </header>
+    <PageHead lang={lang} crumbs={crumbs} eyebrow={L.about} icon="users" title={title} lead={rs.intro} />
     <FactBox lang={lang} />
     {keep.map((s) => (
-      <section class="section prose" style="padding-block:1.5rem 0">
+      <section class="section prose">
         <h2>{s.title}</h2>
         <div set:html={render(s.body)} />
       </section>
