@@ -8,6 +8,8 @@
 //  6. every page has a unique <title> (60 chars at most) and a unique meta description (120-160 chars)
 //  7. every JSON-LD block parses
 //  8. no orphan pages: every page has at least one link from another page
+// 13. every update, event and community card has a cover <img> with alt text
+// 14. no dir="auto" on <p>, <h1>-<h3> or <a> (it picks the direction from the first letter and scrambles mixed text)
 //  9. canonical, hreflang (ar, en, x-default), og:image (absolute) and og:locale on every indexed page
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { join, relative } from 'node:path';
@@ -154,6 +156,16 @@ for (const f of pages) {
     const sections = [...html.matchAll(/<section\b[\s\S]*?<\/section>/g)].filter((m) => /<h2[\s>]/.test(m[0])).length;
     if (sections > 6) fail(url, `${sections} sections with an h2 (max 6)`);
   }
+
+  // 13. cover image on every update, event and community card
+  for (const m of html.matchAll(/<article class="card (?:upd-card|comm-card)[^"]*">([\s\S]*?)<\/article>/g)) {
+    const img = m[1].match(/<img\b[^>]*class="card-cover"[^>]*>/)?.[0];
+    if (!img) fail(url, `card without a cover image: ${text(m[1]).trim().slice(0, 60)}`);
+    else if (!attr(img, 'alt')) fail(url, `cover image without alt text: ${img.slice(0, 80)}`);
+  }
+
+  // 14. no dir="auto" on text blocks and links
+  for (const m of html.matchAll(/<(p|h[1-3]|a)\b[^>]*\sdir="auto"[^>]*>/g)) fail(url, `dir="auto" on <${m[1]}>: ${m[0].slice(0, 80)}`);
 
   // images need alt, width and height
   for (const m of html.matchAll(/<img\b[^>]*>/g)) {

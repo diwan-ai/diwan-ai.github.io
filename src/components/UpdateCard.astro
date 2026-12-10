@@ -5,9 +5,10 @@
 import Icon from './Icon.astro';
 import CoLogo from './CoLogo.astro';
 import { t, localePath } from '../lib/i18n.js';
+import { coverOf, backgroundOf, CARD } from '../lib/covers.js';
 import { getFeed, txt, reportUrl, kindLabel, itemPath, eventPlace, eventDates, eventKind, isUpcoming, digestTitle } from '../lib/updates.js';
-interface Props { row: { kind: string; date: string; item: any }; lang: 'ar' | 'en'; headingLevel?: 'h2' | 'h3' | 'h4' }
-const { row, lang, headingLevel = 'h3' } = Astro.props;
+interface Props { row: { kind: string; date: string; item: any }; lang: 'ar' | 'en'; headingLevel?: 'h2' | 'h3' | 'h4'; eager?: boolean }
+const { row, lang, headingLevel = 'h3', eager = false } = Astro.props;
 const L = t(lang);
 const feed = await getFeed();
 const it = row.item;
@@ -24,9 +25,12 @@ const icon = isEvent ? 'calendar' : isDigest ? 'list' : row.kind === 'release' ?
 const sourceUrl = isDigest ? '' : it.url;
 const shown = isDigest ? it.entries.slice(0, 4) : [];
 const H = headingLevel;
+// Cover on top of the card (AI background + title layer, see lib/covers.js). Lazy unless the card is near the top.
+const cover = coverOf(it.id, lang, backgroundOf(row.kind, isEvent ? it.kind : '', it.id));
 ---
 <li class="entry-item upd-item" data-kind={dataKind}>
   <article class={`card upd-card upd-${dataKind}`}>
+    {cover && <img class="card-cover" src={cover.src} alt={title.text} width={CARD.w} height={CARD.h} loading={eager ? 'eager' : 'lazy'} decoding="async" lang={title.en ? 'en' : undefined} />}
     <div class="upd-meta">
       <span class={`upd-kind k-${dataKind}`}><Icon name={icon} size={15} />{kindLabel(row.kind, lang)}</span>
       {isEvent
@@ -35,12 +39,12 @@ const H = headingLevel;
       {isEvent && !upcoming && <span class="chip">{L.ended}</span>}
       {(title.en || line?.en) && <span class="chip chip-en">{L.inEnglish}</span>}
     </div>
-    <H class="upd-title"><a href={href} lang={title.en ? 'en' : undefined} dir="auto">{title.text}</a></H>
+    <H class="upd-title" lang={title.en ? 'en' : undefined} dir={title.en ? 'ltr' : undefined}><a href={href}>{title.text}</a></H>
     {isEvent && <p class="upd-place"><Icon name="globe" size={15} /> {eventKind(it.kind, lang)} · {eventPlace(it, lang)}</p>}
-    {line && <p class="card-text" lang={line.en ? 'en' : undefined} dir="auto">{line.text}</p>}
+    {line && <p class="card-text" lang={line.en ? 'en' : undefined} dir={line.en ? 'ltr' : undefined}>{line.text}</p>}
     {isDigest && (
       <p class="card-text">
-        {shown.map((e: any, i: number) => <>{i > 0 && (lang === 'ar' ? '، ' : ', ')}<a class="over" href={localePath(lang, `/entry/${e.id}/`)} dir="auto">{e.name}</a></>)}
+        {shown.map((e: any, i: number) => <>{i > 0 && (lang === 'ar' ? '، ' : ', ')}<a class="over" href={localePath(lang, `/entry/${e.id}/`)}><bdi>{e.name}</bdi></a></>)}
         {it.entries.length > shown.length && <>{lang === 'ar' ? ' و' : ' and '}{it.entries.length - shown.length} {lang === 'ar' ? 'غيرها' : 'more'}</>}
       </p>
     )}

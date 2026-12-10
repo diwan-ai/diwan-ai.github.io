@@ -76,7 +76,7 @@ const releases = (await getFeed()).forEntry(e.id, 3).map((n) => ({ kind: n.kind,
           ? <span class="entry-icon logo-box"><img src={logo.src} alt="" width="56" height="56" decoding="async" fetchpriority="high" /></span>
           : <span class="entry-icon"><Icon name={e.type} size={30} /></span>}
         <div>
-          <h1 dir="auto">{e.name}</h1>
+          <h1><bdi>{e.name}</bdi></h1>
           <p class="entry-pub">{company ? <a href={localePath(lang, `/company/${company.id}/`)}><bdi>{company.name[lang]}</bdi></a> : <bdi>{e.publisher}</bdi>}</p>
           <div class="card-meta">
             <Badge official={e.official} lang={lang} />
@@ -133,7 +133,7 @@ const releases = (await getFeed()).forEntry(e.id, 3).map((n) => ({ kind: n.kind,
             {share.map((s) => <li><a href={s.href} rel="noopener" target="_blank" aria-label={`${L.share}: ${s.name}`}><Icon name={s.icon} size={18} /> {s.name}</a></li>)}
             <li><a href={pageUrl} id="copy-link" data-url={pageUrl}><Icon name="copy" size={18} /> <span>{L.copyLink}</span></a></li>
           </ul>
-          <p class="cite">{L.cite}: {e.name}. {L.siteName}, {fmtDate(e.last_checked)}. <span class="ltr">{pageUrl}</span></p>
+          <p class="cite">{L.cite}: <bdi>{e.name}</bdi>. {L.siteName}, {fmtDate(e.last_checked)}. <span class="ltr">{pageUrl}</span></p>
         </div>
       </aside>
     </div>

@@ -6,6 +6,7 @@ import Icon from '../Icon.astro';
 import PageHead from '../PageHead.astro';
 import { t, localePath, regionLabel } from '../../lib/i18n.js';
 import { breadcrumbs, communitiesLd } from '../../lib/seo.js';
+import { coverOf, backgroundOf, CARD } from '../../lib/covers.js';
 import { getFeed, txt, reportUrl, communityKind, langName, cityName, TODAY } from '../../lib/updates.js';
 
 interface Props { lang: 'ar' | 'en' }
@@ -64,14 +65,15 @@ const updated = list.map((c) => c.checked).filter(Boolean).sort().at(-1) || '';
             return (
               <li id={`c-${c.id}`} class="comm-item">
                 <article class="card comm-card">
+                  <img class="card-cover" src={coverOf(c.id, lang, backgroundOf('community', '', c.id))!.src} alt={name.text} width={CARD.w} height={CARD.h} loading="lazy" decoding="async" lang={name.en ? 'en' : undefined} />
                   <div class="card-top">
                     <span class="card-icon"><Icon name="users" size={22} /></span>
                     <div class="card-title">
-                      <h3><a href={c.url} rel="noopener" lang={name.en ? 'en' : undefined} dir="auto">{name.text}</a></h3>
+                      <h3 lang={name.en ? 'en' : undefined} dir={name.en ? 'ltr' : undefined}><a href={c.url} rel="noopener">{name.text}</a></h3>
                       <div class="card-pub">{[where, communityKind(c.kind, lang)].filter(Boolean).join(' · ')}</div>
                     </div>
                   </div>
-                  <p class="card-text" lang={sum.en ? 'en' : undefined} dir="auto">{sum.text}</p>
+                  <p class="card-text" lang={sum.en ? 'en' : undefined} dir={sum.en ? 'ltr' : undefined}>{sum.text}</p>
                   <div class="card-foot upd-foot">
                     <ul class="chips">
                       <li><span class="chip">{c.languages.map((x: string) => langName(x, lang)).join(sep)}</span></li>

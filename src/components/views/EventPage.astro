@@ -10,6 +10,7 @@ import { t, localePath, absUrl } from '../../lib/i18n.js';
 import { breadcrumbs, eventLd } from '../../lib/seo.js';
 import { getFeed, txt, reportUrl, eventPlace, eventDates, eventKind, isUpcoming } from '../../lib/updates.js';
 import { clip } from '../../lib/md.js';
+import { coverOf, SHARE } from '../../lib/covers.js';
 
 interface Props { lang: 'ar' | 'en'; id: string }
 const { lang, id } = Astro.props;
@@ -36,23 +37,26 @@ const organizer = company
   ? { '@type': 'Organization', name: company.name.en, url: company.website || absUrl(localePath(lang, `/company/${company.id}/`)) }
   : { '@type': 'Organization', name: e.organizer };
 const ld = [eventLd(e, lang, { name: title.text, description: summary.text, organizer }), breadcrumbs(crumbs)];
+// Cover: the 1200x630 image is both the hero and the share image.
+const cover = coverOf(e.id, lang);
 const pageTitle = title.en && lang === 'ar' ? clip(title.text, 50) : title.text;
 // Other events: the next upcoming ones, else the latest past ones.
 const others = [...feed.upcoming, ...feed.past].filter((x) => x.id !== e.id).slice(0, 3).map((x) => ({ kind: 'event', date: x.starts, item: x }));
 ---
-<Base lang={lang} path={path} title={pageTitle} description={answer} ogType="article" jsonld={ld}>
+<Base lang={lang} path={path} title={pageTitle} description={answer} ogType="article" jsonld={ld} ogImage={cover?.share || undefined} ogImageAlt={cover?.share ? title.text : undefined}>
   <div class="wrap">
     <header class="page-head">
       <Crumbs items={crumbs} label={L.breadcrumbs} />
       <p class="eyebrow"><Icon name="calendar" size={16} /> {kind} · <time datetime={e.starts}>{eventDates(e)}</time>{!upcoming && <> · <span class="chip">{L.ended}</span></>}{title.en && <> · <span class="chip chip-en">{L.inEnglish}</span></>}</p>
-      <h1 lang={title.en ? 'en' : undefined} dir="auto">{title.text}</h1>
-      <p class="answer" lang={summary.en ? 'en' : undefined} dir="auto">{summary.text}</p>
+      <h1 lang={title.en ? 'en' : undefined} dir={title.en ? 'ltr' : undefined}>{title.text}</h1>
+      <p class="answer" lang={summary.en ? 'en' : undefined} dir={summary.en ? 'ltr' : undefined}>{summary.text}</p>
       <div class="btn-row">
         <a class="btn btn-primary" href={e.url} rel="noopener">{L.eventSite} <Icon name="external" size={18} /></a>
         {upcoming && <a class="btn btn-ghost" href={`/events/${e.id}.ics`} download><Icon name="calendar" size={18} /> {L.addToCalendar}</a>}
         <a class="btn btn-ghost" href={reportUrl(e.id)} rel="noopener"><Icon name="edit" size={18} /> {L.report}</a>
       </div>
     </header>
+    {cover?.share && <img class="cover-hero" src={cover.share} alt={title.text} width={SHARE.w} height={SHARE.h} fetchpriority="high" decoding="async" lang={title.en ? 'en' : undefined} />}
 
     <section class="panel" aria-labelledby="facts-title">
       <h2 id="facts-title" class="sr-only">{L.newsDetail}</h2>

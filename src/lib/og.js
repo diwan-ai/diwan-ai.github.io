@@ -12,7 +12,7 @@ import { getLogo, getLogoDataUrl } from './logos.js';
 const FONT_DIR = join(process.cwd(), 'node_modules/@fontsource/ibm-plex-sans-arabic/files');
 const font = (sub, w) => readFileSync(join(FONT_DIR, `ibm-plex-sans-arabic-${sub}-${w}-normal.woff`));
 let fonts;
-function getFonts() {
+export function getFonts() {
   fonts ??= [
     { name: 'PlexAr', data: font('arabic', 700), weight: 700 },
     { name: 'PlexAr', data: font('arabic', 400), weight: 400 },
@@ -89,7 +89,7 @@ export function titleBlock(lang, title, sub, logo) {
 export const ogPage = (lang, key) => `/og/page/${lang}/${key}.png`;
 
 /** The company logo as a PNG data URL, in the same order as getCompanyLogo. Null when there is none. */
-function companyLogoData(c) {
+export function companyLogoData(c) {
   const own = getLogo(`co-${c.id}`);
   if (own && own.source !== 'favicon') return getLogoDataUrl(`co-${c.id}`);
   for (const e of c.entries || []) {

@@ -89,7 +89,7 @@ const ld: any[] = [breadcrumbs(crumbs), {
             <>
               <h3>{L.targets}</h3>
               <ul class="chips">
-                {targets.map((tg) => <li class="chip" dir="auto">{tg.name} · {regionLabel(tg.country, lang)}</li>)}
+                {targets.map((tg) => <li class="chip"><bdi>{tg.name}</bdi> · {regionLabel(tg.country, lang)}</li>)}
               </ul>
             </>
           )}

@@ -36,7 +36,8 @@ const altUrl = noindex ? localePath(o, '/') : localePath(o, path);
 const fullTitle = path === '/' ? fitTitle(title, L.siteName).replace(` | ${L.siteName}`, '') : fitTitle(title, L.siteName);
 const metaDesc = fitDesc(description, L.descFill);
 const ogImg = absUrl(ogImage);
-const isPng = ogImage.endsWith('.png');
+// Share images we draw (og/*.png, covers/*.jpg) are 1200x630; the default banner is 1280x640.
+const isPng = ogImage.endsWith('.png') || ogImage.startsWith('/covers/');
 const preload = lang === 'ar' ? [ar400, ar700] : [la400, la700];
 const allLd = [organization(lang), website(lang), ...jsonld];
 // Main menu, the same on every page. Each item also lights up on the pages that belong under it.

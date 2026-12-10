@@ -58,7 +58,7 @@ const links = rows.filter((r) => r.kind !== 'directory').map((r) => ({
     <section aria-labelledby="upd-list-title" id="upd-list">
       <h2 id="upd-list-title" class="sr-only">{L.latestUpdates}</h2>
       <ul class="cards upd-cards">
-        {rows.map((r) => <UpdateCard row={r} lang={lang} />)}
+        {rows.map((r, i) => <UpdateCard row={r} lang={lang} eager={i < 3} />)}
       </ul>
       <p class="muted" id="upd-count" aria-live="polite"></p>
     </section>

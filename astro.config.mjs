@@ -6,6 +6,7 @@ import { getEntries } from './src/lib/data.js';
 import { syncLogos, companyLogoEntry } from './src/lib/logos.js';
 import { getCatalog } from './src/lib/catalog.js';
 import { getFeed } from './src/lib/updates.js';
+import { syncCovers } from './src/lib/covers.js';
 
 // Fetch the publisher logos before the pages are built (see src/lib/logos.js). Never fails the build.
 const logos = {
@@ -21,6 +22,8 @@ const logos = {
       } catch (err) {
         logger.warn(`logos skipped: ${err.message}`);
       }
+      // Cover images for updates (needs the logos). Cached in .cache/covers; never fails the build.
+      await syncCovers(logger);
     },
   },
 };

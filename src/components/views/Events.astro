@@ -41,7 +41,7 @@ const row = (e: any) => ({ kind: 'event', date: e.starts, item: e });
     <section class="section section-first" aria-labelledby="up-title">
       <h2 id="up-title">{L.upcomingEvents} <span class="count">{feed.upcoming.length}</span></h2>
       {feed.upcoming.length
-        ? <ul class="cards">{feed.upcoming.map((e) => <UpdateCard row={row(e)} lang={lang} />)}</ul>
+        ? <ul class="cards">{feed.upcoming.map((e, i) => <UpdateCard row={row(e)} lang={lang} eager={i < 3} />)}</ul>
         : <p class="notice"><Icon name="calendar" size={22} /> <span>{L.noUpcoming}</span></p>}
     </section>
 

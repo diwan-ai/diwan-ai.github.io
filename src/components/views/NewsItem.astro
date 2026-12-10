@@ -11,6 +11,7 @@ import { t, localePath, absUrl } from '../../lib/i18n.js';
 import { breadcrumbs, newsLd } from '../../lib/seo.js';
 import { getFeed, txt, reportUrl, kindLabel } from '../../lib/updates.js';
 import { clip } from '../../lib/md.js';
+import { coverOf, SHARE } from '../../lib/covers.js';
 
 interface Props { lang: 'ar' | 'en'; id: string }
 const { lang, id } = Astro.props;
@@ -40,29 +41,32 @@ const more = (company ? feed.forCompany(company.id, 4) : []).filter((r) => r.ite
 const fill = feed.news.filter((x) => x.id !== n.id && !more.some((r) => r.item.id === x.id)).slice(0, 3 - Math.min(3, more.length)).map((x) => ({ kind: x.kind, date: x.date, item: x }));
 const related = [...more, ...fill].slice(0, 3);
 // An Arabic page that shows English text keeps the site name in its <title>, so it never equals the English title.
+// Cover: the 1200x630 image is both the hero and the share image.
+const cover = coverOf(n.id, lang);
 const pageTitle = title.en && lang === 'ar' ? clip(title.text, 50) : title.text;
 const host = n.url.replace(/^https:\/\//, '').split('/')[0];
 ---
-<Base lang={lang} path={path} title={pageTitle} description={answer} ogType="article" jsonld={ld}>
+<Base lang={lang} path={path} title={pageTitle} description={answer} ogType="article" jsonld={ld} ogImage={cover?.share || undefined} ogImageAlt={cover?.share ? title.text : undefined}>
   <div class="wrap">
     <header class="page-head">
       <Crumbs items={crumbs} label={L.breadcrumbs} />
       <p class="eyebrow"><Icon name={n.kind === 'release' ? 'package' : 'building'} size={16} /> {kind} · <time datetime={n.date}>{n.date}</time>{title.en && <> · <span class="chip chip-en">{L.inEnglish}</span></>}</p>
-      <h1 lang={title.en ? 'en' : undefined} dir="auto">{title.text}</h1>
-      <p class="answer" lang={summary.en ? 'en' : undefined} dir="auto">{summary.text}</p>
+      <h1 lang={title.en ? 'en' : undefined} dir={title.en ? 'ltr' : undefined}>{title.text}</h1>
+      <p class="answer" lang={summary.en ? 'en' : undefined} dir={summary.en ? 'ltr' : undefined}>{summary.text}</p>
       <p class="muted">{L.publishedOn}: <time datetime={n.date}>{n.date}</time> · {L.lastChecked}: <time datetime={n.checked}>{n.checked}</time></p>
       <div class="btn-row">
         <a class="btn btn-primary" href={n.url} rel="noopener">{L.readSource} <Icon name="external" size={18} /></a>
         <a class="btn btn-ghost" href={reportUrl(n.id)} rel="noopener"><Icon name="edit" size={18} /> {L.report}</a>
       </div>
     </header>
+    {cover?.share && <img class="cover-hero" src={cover.share} alt={title.text} width={SHARE.w} height={SHARE.h} fetchpriority="high" decoding="async" lang={title.en ? 'en' : undefined} />}
 
     <section class="panel" aria-labelledby="facts-title">
       <h2 id="facts-title" class="sr-only">{L.newsDetail}</h2>
       <dl class="facts">
         <div><dt><Icon name="tag" size={18} />{L.type}</dt><dd>{kind}</dd></div>
         {company && <div><dt><Icon name="building" size={18} />{L.company}</dt><dd><a class="upd-co" href={localePath(lang, `/company/${company.id}/`)}><CoLogo c={company} lang={lang} size={24} /><bdi>{company.name[lang]}</bdi></a></dd></div>}
-        {entry && <div><dt><Icon name={entry.type} size={18} />{L.relatedEntry}</dt><dd><a href={localePath(lang, `/entry/${entry.id}/`)} dir="auto">{entry.name}</a></dd></div>}
+        {entry && <div><dt><Icon name={entry.type} size={18} />{L.relatedEntry}</dt><dd><a href={localePath(lang, `/entry/${entry.id}/`)}><bdi>{entry.name}</bdi></a></dd></div>}
         {n.version && <div><dt><Icon name="package" size={18} />{lang === 'ar' ? 'الإصدار' : 'Version'}</dt><dd class="ltr" style="text-align:start">{n.version}</dd></div>}
         <div><dt><Icon name="link" size={18} />{L.sourceOf}</dt><dd><a href={n.url} class="ltr" rel="noopener">{host}</a></dd></div>
       </dl>

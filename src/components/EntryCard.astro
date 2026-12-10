@@ -33,7 +33,7 @@ const search = [
         ? <span class="card-icon logo-box"><img src={logo.src} alt="" width="40" height="40" loading="lazy" decoding="async" /></span>
         : <span class="card-icon"><Icon name={e.type} size={22} /></span>}
       <div class="card-title">
-        <h3><a href={href} dir="auto">{e.name}</a></h3>
+        <h3><a href={href}><bdi>{e.name}</bdi></a></h3>
         <div class="card-pub">{company ? <a class="over" href={localePath(lang, `/company/${company.id}/`)}><bdi>{company.name[lang]}</bdi></a> : <bdi>{e.publisher}</bdi>}</div>
       </div>
     </div>
