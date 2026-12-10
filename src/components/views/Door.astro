@@ -3,6 +3,7 @@
 // The "leader" door starts with a short Agent-Ready summary: 4 numbers, the top 5, and how to raise a score.
 // The full results table and the method live only on /agent-ready-index/.
 import Base from '../../layouts/Base.astro';
+import { ogPage } from '../../lib/og.js';
 import Icon from '../Icon.astro';
 import EntryCard from '../EntryCard.astro';
 import CoLogo from '../CoLogo.astro';
@@ -56,7 +57,7 @@ const description = clip(audience === 'leader' && results.length
   ? `${answer} ${L.scanned}: ${results.length}. ${L.average}: ${avg}/100.`
   : `${answer} ${desc}`);
 ---
-<Base lang={lang} path={path} title={title} description={description} mdTwin={localePath(lang, `/for/${audience}.md`)} jsonld={[collectionPage(lang, path, title, description, items, updated), breadcrumbs(crumbs)]}>
+<Base lang={lang} path={path} title={title} description={description} ogImage={ogPage(lang, `door-${audience}`)} ogImageAlt={title} mdTwin={localePath(lang, `/for/${audience}.md`)} jsonld={[collectionPage(lang, path, title, description, items, updated), breadcrumbs(crumbs)]}>
   <div class="wrap">
     <PageHead lang={lang} crumbs={crumbs} eyebrow={L.directory} icon={`door-${audience}`} title={title} lead={answer}>
       <p class="muted">{desc} · {L.lastUpdated}: <time datetime={updated}>{updated}</time></p>

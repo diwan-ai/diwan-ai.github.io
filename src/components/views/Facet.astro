@@ -2,6 +2,7 @@
 // One browse page: an industry, a task, or a "works with" tool. Lists its entries.
 // Pages with 0 entries are never built (see getStaticPaths in the page files).
 import Base from '../../layouts/Base.astro';
+import { ogPage } from '../../lib/og.js';
 import Icon from '../Icon.astro';
 import PageHead from '../PageHead.astro';
 import EntryCard from '../EntryCard.astro';
@@ -50,7 +51,7 @@ const updated = items.map((e) => e.last_checked).sort().at(-1) || '';
 const siblings = cat.facets[kind].filter((x) => x.count > 0);
 const guide = kind === 'works-with' ? toolGuide(id) : null;
 ---
-<Base lang={lang} path={path} title={title} description={description} jsonld={[collectionPage(lang, path, title, description, items, updated), breadcrumbs(crumbs)]}>
+<Base lang={lang} path={path} title={title} description={description} ogImage={ogPage(lang, `${kind}-${id}`)} ogImageAlt={title} jsonld={[collectionPage(lang, path, title, description, items, updated), breadcrumbs(crumbs)]}>
   <div class="wrap">
     <PageHead lang={lang} crumbs={crumbs} eyebrow={kindLabel} icon={icon} title={title} lead={answer}>
       <p class="muted">{L.lastUpdated}: <time datetime={updated}>{updated}</time></p>

@@ -2,6 +2,7 @@
 // Hub pages for the browse groups: /industry/ (industries + tasks), /task/ (tasks), /works-with/ (tools).
 // Each hub links to every child page that has entries.
 import Base from '../../layouts/Base.astro';
+import { ogPage } from '../../lib/og.js';
 import Icon from '../Icon.astro';
 import PageHead from '../PageHead.astro';
 import { getCatalog, facetPath, industriesSorted } from '../../lib/catalog.js';
@@ -41,7 +42,7 @@ const updated = cat.entries.map((e) => e.last_checked).sort().at(-1) || '';
 const links = (kind === 'industry' ? [...industries, ...tasks] : main).map((f) => ({ name: f[lang], href: localePath(lang, facetPath(f.kind, f.id)) }));
 const iconOf = (f: any) => (kind === 'industry' ? `ind-${f.id}` : kind === 'task' ? 'skill' : 'plug');
 ---
-<Base lang={lang} path={path} title={title} description={description} mdTwin={kind === 'industry' ? localePath(lang, '/industry.md') : undefined} jsonld={[hubPage(lang, path, title, description, links, updated), breadcrumbs(crumbs)]}>
+<Base lang={lang} path={path} title={title} description={description} ogImage={ogPage(lang, `hub-${kind}`)} ogImageAlt={title} mdTwin={kind === 'industry' ? localePath(lang, '/industry.md') : undefined} jsonld={[hubPage(lang, path, title, description, links, updated), breadcrumbs(crumbs)]}>
   <div class="wrap">
     <PageHead lang={lang} crumbs={crumbs} eyebrow={hubLabel} icon={kind === 'industry' ? 'grid' : kind === 'task' ? 'skill' : 'plug'} title={title} lead={answer}>
       <p class="muted">{lead} · {L.lastUpdated}: <time datetime={updated}>{updated}</time></p>

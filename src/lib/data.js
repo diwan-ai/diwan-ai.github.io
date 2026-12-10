@@ -7,7 +7,10 @@ import { readFile, readdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
-const ROOT = join(process.cwd(), '..');
+// DIWAN_ROOT: the folder that holds the sibling repos (default: the parent folder).
+// DIWAN_DATA_DIR: the diwan repo itself, for example a git worktree of it (default: <root>/diwan).
+const ROOT = process.env.DIWAN_ROOT || join(process.cwd(), '..');
+const DATA_DIR = process.env.DIWAN_DATA_DIR || '';
 const FORCE_REMOTE = process.env.DIWAN_REMOTE === '1';
 const RAW = 'https://raw.githubusercontent.com/diwan-ai';
 
@@ -49,7 +52,7 @@ async function fetchText(url) {
 export function getSource(key) {
   if (!cache.has(key)) {
     const [local, remote] = SOURCES[key];
-    const path = join(ROOT, local);
+    const path = DATA_DIR && local.startsWith('diwan/') ? join(DATA_DIR, local.slice(6)) : join(ROOT, local);
     const p = !FORCE_REMOTE && existsSync(path) ? readFile(path, 'utf8') : fetchText(remote);
     cache.set(key, p);
   }

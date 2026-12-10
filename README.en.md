@@ -22,6 +22,7 @@ npm run preview    # preview the build
 ```
 
 If the Diwan repos sit next to this repo (`../diwan` and the others), the build reads the local files. If not, it fetches them from GitHub.
+Another folder: set `DIWAN_ROOT` to the folder that holds the repos, or `DIWAN_DATA_DIR` to the diwan repo itself (for example a git worktree).
 To always use GitHub: `npm run build:remote`.
 
 ## For agents

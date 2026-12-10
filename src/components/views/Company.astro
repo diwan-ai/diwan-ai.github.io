@@ -2,6 +2,7 @@
 // One company page: who they are, their entries in Diwan, and their Agent-Ready score with proof links.
 // Built for companies with at least one entry or a scan result. Scores come only from the real scan.
 import Base from '../../layouts/Base.astro';
+import { ogPage } from '../../lib/og.js';
 import Icon from '../Icon.astro';
 import Crumbs from '../Crumbs.astro';
 import EntryCard from '../EntryCard.astro';
@@ -53,7 +54,7 @@ const sectorLink = ind && ind.count > 0 ? localePath(lang, `/industry/${ind.id}/
 const suggestUrl = `${REPO}/issues/new?title=${encodeURIComponent(`${lang === 'ar' ? 'اقتراح مورد' : 'Suggest a resource'}: ${c.name.en}`)}`;
 const note = scan ? (lang === 'ar' ? scan.note_ar || scan.note : scan.note) : '';
 ---
-<Base lang={lang} path={path} title={title} description={description} jsonld={ld}>
+<Base lang={lang} path={path} title={title} description={description} ogImage={ogPage(lang, `company-${c.id}`)} ogImageAlt={title} jsonld={ld}>
   <div class="wrap">
     <header class="page-head">
       <Crumbs items={crumbs} label={L.breadcrumbs} />
