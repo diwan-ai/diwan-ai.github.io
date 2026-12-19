@@ -15,6 +15,7 @@ import { t, other, dir, localePath, absUrl, ogLocale, REPO, GITHUB } from '../li
 import { ldJson, organization, website } from '../lib/seo.js';
 import { fitDesc, fitTitle } from '../lib/md.js';
 import { getCountries } from '../lib/data.js';
+import analytics from '../analytics.json';
 
 interface Props {
   lang: 'ar' | 'en';
@@ -181,5 +182,8 @@ const contributeHref = localePath(lang, '/about/#contribute');
         <p>{L.footerLogos}</p>
       </div>
     </footer>
+    {analytics.cloudflareToken && (
+      <script defer is:inline src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon={JSON.stringify({ token: analytics.cloudflareToken })}></script>
+    )}
   </body>
 </html>
